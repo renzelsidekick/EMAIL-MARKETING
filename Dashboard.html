@@ -164,6 +164,14 @@
   .modal iframe { flex: 1; border: 0; width: 100%; background: var(--bg); }
   .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--espresso); color: var(--cream); padding: 12px 18px; border-radius: 12px; font-weight: 600; font-size: 14px; box-shadow: var(--shadow); z-index: 40; max-width: 92vw; }
   code { background: var(--tan-2); border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+  .lead-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .lead-top b { font-size: 17px; }
+  .quote { margin: 12px 0 14px; padding: 12px 16px; background: var(--cream); border-left: 3px solid var(--tan); border-radius: 0 12px 12px 0; white-space: pre-wrap; color: var(--espresso); font-size: 15px; }
+  .pill.interested { background: var(--ok-soft); color: var(--ok); }
+  .pill.question { background: var(--warn-soft); color: var(--warn); }
+  .pill.not-interested { background: var(--bad-soft); color: var(--bad); }
+  #r-badge:not(:empty) { background: var(--tan); color: var(--espresso); border-radius: 99px; padding: 1px 7px; margin-left: 4px; letter-spacing: 0; }
+  a.btn { display: inline-block; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -184,6 +192,7 @@
   <div class="wrap">
     <button class="on" data-tab="overview">Emails</button>
     <button data-tab="editor">Editor</button>
+    <button data-tab="replies">Replies <span id="r-badge"></span></button>
     <button data-tab="members">Members</button>
     <button data-tab="files">Files</button>
     <button data-tab="settings">Settings</button>
@@ -215,21 +224,21 @@
         <aside>
           <div class="card">
             <h3>Controls</h3>
-            <div class="kv"><span>Scheduled sending</span><b id="c-status"></b></div>
+            <div class="kv"><span>Automation</span><b id="c-status"></b></div>
             <div class="kv"><span>Sending from</span><b id="c-from"></b></div>
             <div class="kv"><span>Emails left today</span><b id="c-quota"></b></div>
             <div class="kv"><span>Last updated</span><b id="c-updated"></b></div>
             <div id="c-problems"></div>
             <div class="stack">
-              <button class="btn primary" id="b-start">Turn on scheduled sending</button>
-              <button class="btn ghost hidden" id="b-stop">Turn off scheduled sending</button>
+              <button class="btn primary" id="b-start">Turn on automation</button>
+              <button class="btn ghost hidden" id="b-stop">Turn off automation</button>
               <button class="btn ghost" id="b-refresh">Refresh</button>
             </div>
           </div>
           <div class="card">
             <h3>How sending works</h3>
             <p class="muted" style="margin:0 0 10px;font-size:14px"><b>Send now</b> sends straight away to everyone in that email's audience who hasn't had it.</p>
-            <p class="muted" style="margin:0 0 10px;font-size:14px"><b>Scheduled</b> emails go out at their time while scheduled sending is on (checked every 10 minutes).</p>
+            <p class="muted" style="margin:0 0 10px;font-size:14px"><b>Automation</b> runs every 10 minutes: scheduled emails go out at their time, and replies are handled (Replies tab).</p>
             <p class="muted" style="margin:0;font-size:14px">Nobody gets the same email twice. Members unsubscribe by emailing the studio and are skipped from then on.</p>
           </div>
         </aside>
@@ -315,6 +324,20 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- REPLIES -->
+    <section id="tab-replies" class="hidden">
+      <div class="head-row">
+        <div>
+          <h2>Replies</h2>
+          <p class="lead">When someone replies to a campaign email it shows here. Interested people get the next step in the same email thread, then a follow-up if they haven't booked. Questions wait for you. Anyone who replies stops getting the campaign emails.</p>
+        </div>
+        <button class="btn primary" id="r-check">Check for replies now</button>
+      </div>
+      <div id="r-warn"></div>
+      <div class="summary" id="r-stats"></div>
+      <div id="r-list"></div>
     </section>
 
     <!-- MEMBERS -->
@@ -407,6 +430,34 @@
             <div class="field"><label class="label" for="s-headerAccent">Title accent (gold)</label><input type="text" id="s-headerAccent"></div>
           </div>
           <div class="field"><label class="label" for="s-tagline">Tagline</label><input type="text" id="s-tagline"></div>
+
+          <div class="section-title">GitHub link</div>
+          <div class="field" id="gh-box">
+            <p class="muted" style="margin:0 0 10px;font-size:14px">The dashboard at renzelsidekick.github.io/EMAIL-MARKETING connects to the studio account with a private access key. Paste the key there once in each browser. Making a new key disconnects every browser using the old one.</p>
+            <div class="row-actions">
+              <button type="button" class="btn ghost small" id="gh-show">Show access key</button>
+              <button type="button" class="btn ghost small hidden" id="gh-copy">Copy</button>
+              <button type="button" class="btn danger small" id="gh-new">Make a new key</button>
+            </div>
+            <code id="gh-key" style="display:none;margin-top:10px;padding:8px 10px;word-break:break-all"></code>
+          </div>
+
+          <div class="section-title">Reply automation</div>
+          <div class="two">
+            <div class="field"><label class="label" for="s-replyOn">Handle replies</label>
+              <select id="s-replyOn"><option value="on">On</option><option value="off">Off</option></select></div>
+            <div class="field"><label class="label" for="s-replyMode">When someone is interested</label>
+              <select id="s-replyMode"><option value="auto">Send the next step automatically</option><option value="draft">Save it as a Gmail draft for me to check</option></select></div>
+          </div>
+          <div class="field"><label class="label" for="s-followUpDays">Follow up after (days)</label><input type="text" inputmode="numeric" id="s-followUpDays" style="max-width:120px">
+            <div class="hint">If they haven't been marked as booked by then, the follow-up goes in the same thread.</div></div>
+          <div class="field"><label class="label" for="s-reply1">Next step (sent when they say yes)</label><textarea id="s-reply1" style="min-height:260px"></textarea>
+            <div class="hint"><code>{client_name}</code> = first name, <code>{link}</code> = default button link above.</div></div>
+          <div class="field"><label class="label" for="s-reply2">Follow-up (if they haven't booked)</label><textarea id="s-reply2" style="min-height:180px"></textarea></div>
+          <div class="field"><label class="label" for="s-interestWords">Words that mean yes</label><textarea id="s-interestWords" style="min-height:90px"></textarea>
+            <div class="hint">Separate with commas. A reply with a question mark gets the next step as a draft, so you can answer it too.</div></div>
+          <div class="field"><label class="label" for="s-noWords">Words that mean no</label><textarea id="s-noWords" style="min-height:70px"></textarea>
+            <div class="hint">These win over yes words. Anything else is flagged for you as a question.</div></div>
 
           <div class="section-title">Footer</div>
           <div class="field"><label class="label" for="s-studioLine">Studio details</label><input type="text" id="s-studioLine"></div>
@@ -508,6 +559,7 @@
     renderFiles();
     renderSettings();
     renderLog();
+    renderReplies();
     if (EDIT_ID !== null) refreshEditorOptions();
   }
 
@@ -650,7 +702,7 @@
 
   function updateAudienceCount() {
     var a = $('f-aud').value, m, n;
-    var list = DATA.members.filter(function (x) { return !x.unsubscribed; });
+    var list = DATA.members.filter(function (x) { return !x.unsubscribed && !x.inConversation; });
     if (a === 'not_started') list = list.filter(function (x) { return !x.trialStarted; });
     else if ((m = a.match(/^group(_ns)?:(.+)$/))) {
       var g = m[2].toLowerCase();
@@ -660,7 +712,7 @@
       });
     }
     n = list.length;
-    $('f-aud-count').textContent = n + ' ' + (n === 1 ? 'person' : 'people') + ' right now (unsubscribed people are always left out).';
+    $('f-aud-count').textContent = n + ' ' + (n === 1 ? 'person' : 'people') + ' right now (unsubscribed people and anyone who replied are left out).';
   }
 
   function readForm() {
@@ -1035,7 +1087,8 @@
   });
 
   /* ---------------- Settings ---------------- */
-  var SETTING_KEYS = ['fromName', 'replyTo', 'testEmail', 'signOff', 'defaultLink', 'eyebrow', 'headerTitle', 'headerAccent', 'tagline', 'studioLine', 'footerNote'];
+  var SETTING_KEYS = ['fromName', 'replyTo', 'testEmail', 'signOff', 'defaultLink', 'eyebrow', 'headerTitle', 'headerAccent', 'tagline', 'studioLine', 'footerNote',
+    'replyOn', 'replyMode', 'followUpDays', 'reply1', 'reply2', 'interestWords', 'noWords'];
   var settingsDirty = false;
   function renderSettings() {
     if (settingsDirty) return;
@@ -1048,11 +1101,76 @@
     call('apiSaveSettings', [s], function (d) { settingsDirty = false; render(d); toast('Settings saved'); if (EDIT_ID !== null) updatePreview(); }, this);
   });
 
+  /* ---------------- Replies ---------------- */
+  function renderReplies() {
+    var leads = DATA.leads || [];
+    var count = function (f) { return leads.filter(f).length; };
+    var needs = count(function (l) { return /needs you|ready to send/i.test(l.stage); });
+    $('r-badge').textContent = needs ? needs : '';
+    $('r-stats').innerHTML = [
+      ['Interested', count(function (l) { return l.category === 'Interested'; })],
+      ['Waiting on you', needs],
+      ['Booked', count(function (l) { return l.stage === 'Booked'; })],
+      ['Not interested', count(function (l) { return l.category === 'Not interested'; })]
+    ].map(function (s) { return '<div><div class="label">' + s[0] + '</div><div class="n">' + s[1] + '</div></div>'; }).join('');
+    var w = [];
+    if (DATA.settings.replyOn === 'off') w.push('Reply automation is off (Settings tab). Replies are not being handled.');
+    else if (!DATA.running) w.push('Automation is off, so replies are only checked when you press "Check for replies now". Turn it on in the Emails tab.');
+    $('r-warn').innerHTML = w.length ? '<div class="warnbox" style="margin:0 0 16px">' + esc(w.join(' ')) + '</div>' : '';
+    $('r-list').innerHTML = leads.length ? leads.map(function (l) {
+      var cls = l.category.toLowerCase().replace(/\s+/g, '-');
+      var e = esc(l.email);
+      var btn = function (act, label, kind) { return '<button class="btn ' + (kind || 'ghost') + ' small" data-lead="' + e + '" data-act="' + act + '">' + label + '</button>'; };
+      var acts = [];
+      if (l.sendLabel) acts.push(btn('send', esc(l.sendLabel), 'primary'));
+      acts.push('<a class="btn ghost small" href="' + esc(l.gmail) + '" target="_blank" rel="noopener">Open in Gmail</a>');
+      if (l.stage !== 'Booked') acts.push(btn('booked', 'Booked their trial'));
+      if (/needs you/i.test(l.stage)) acts.push(btn('handled', 'I replied'));
+      if (l.category !== 'Interested') acts.push(btn('interested', 'Mark interested'));
+      if (l.category === 'Interested' && /needs you/i.test(l.stage) === false && l.stage !== 'Booked') acts.push(btn('question', 'Needs me'));
+      if (l.category !== 'Not interested') acts.push(btn('notInterested', 'Not interested', 'danger'));
+      return '<div class="card"><div class="lead-top"><div><b>' + esc(l.name || l.email) + '</b> <span class="muted">' + (l.name ? e : '') + '</span></div>' +
+        '<span class="pill ' + cls + '">' + esc(l.category || 'Reply') + '</span></div>' +
+        '<div class="muted" style="font-size:13px;margin-top:4px">' + esc(l.stage) + (l.repliedAt ? ' &middot; replied ' + esc(l.repliedAt) : '') + '</div>' +
+        '<div class="quote">' + esc(l.reply || '(no text)') + '</div><div class="row-actions">' + acts.join('') + '</div></div>';
+    }).join('') : '<div class="card muted">No replies yet. When people reply to a campaign email, they show up here.</div>';
+  }
+  $('r-check').addEventListener('click', function () {
+    var b = this;
+    call('apiCheckReplies', [], function (d) { render(d); toast(d.repliesFound ? d.repliesFound + ' new repl' + (d.repliesFound === 1 ? 'y' : 'ies') + ' handled' : 'No new replies'); }, b);
+  });
+  $('r-list').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-act]');
+    if (!b) return;
+    var go = function () {
+      call('apiLeadAction', [b.dataset.lead, b.dataset.act], function (d) { render(d); toast('Done'); }, b);
+    };
+    if (b.dataset.act === 'send' || b.dataset.act === 'notInterested') twoTap(b, 'Tap again to confirm', go); else go();
+  });
+
   /* ---------------- Log ---------------- */
   function renderLog() {
     $('l-rows').innerHTML = DATA.log.length ? DATA.log.map(function (l) {
       return '<tr><td class="muted">' + esc(l.when) + '</td><td>' + esc(l.id) + '</td><td>' + esc(l.to) + '</td><td>' + esc(l.status) + '</td><td class="muted">' + esc(l.detail) + '</td></tr>';
     }).join('') : '<tr><td colspan="5" class="muted">Nothing sent yet.</td></tr>';
+  }
+
+  /* ---------------- GitHub link key ---------------- */
+  function showKey(k) { $('gh-key').textContent = k; $('gh-key').style.display = 'block'; $('gh-copy').classList.remove('hidden'); }
+  if (window.IS_BRIDGE) {
+    $('gh-box').innerHTML = '<p class="muted" style="margin:0 0 10px;font-size:14px">This browser is connected to the live studio account with an access key.</p>' +
+      '<button type="button" class="btn ghost small" id="gh-out">Disconnect this browser</button>';
+    $('gh-out').addEventListener('click', function () { try { localStorage.removeItem('spm_key'); } catch (e) {} location.reload(); });
+  } else {
+    $('gh-show').addEventListener('click', function () { call('apiGetAccessKey', [false], showKey, this); });
+    $('gh-copy').addEventListener('click', function () {
+      try { navigator.clipboard.writeText($('gh-key').textContent).then(function () { toast('Key copied'); }, function () { toast('Select the key and copy it'); }); }
+      catch (e) { toast('Select the key and copy it'); }
+    });
+    $('gh-new').addEventListener('click', function () {
+      var b = this;
+      twoTap(b, 'Tap again: the old key stops working', function () { call('apiGetAccessKey', [true], function (k) { showKey(k); toast('New key made'); }, b); });
+    });
   }
 
   load();

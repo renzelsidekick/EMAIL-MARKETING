@@ -28,6 +28,13 @@ var DEMO = { emails: [], members: [], files: [], log: [], sent: {}, running: fal
     DEMO.members.push({ name: n, email: n.toLowerCase() + '@example.com', group: i < 8 ? 'Leads' : 'Lapsed clients', trialStarted: i === 2 || i === 5, unsubscribed: i === 11 });
   });
   DEMO.log.push({ when: Utilities.formatDate(new Date()), id: '-', to: '*', status: 'UPLOAD', detail: '12 added (sample data)' });
+  var ago = function (h) { return Utilities.formatDate(new Date(Date.now() - h * 36e5)); };
+  DEMO.leads = [
+    { email: 'jess@example.com', name: 'Jess', category: 'Interested', stage: 'Next step sent', reply: "Yes please, count me in! I've been meaning to try reformer for ages.", repliedAt: ago(3), sendLabel: 'Send follow-up now', gmail: '#' },
+    { email: 'mia@example.com', name: 'Mia', category: 'Interested', stage: 'Next step ready to send (they asked a question)', reply: "I'm keen! Do you have any classes before 7am?", repliedAt: ago(5), sendLabel: 'Send next step draft', gmail: '#' },
+    { email: 'sophie@example.com', name: 'Sophie', category: 'Question', stage: 'Needs you', reply: 'Is the trial suitable if I have a bad lower back?', repliedAt: ago(20), sendLabel: '', gmail: '#' },
+    { email: 'lisa@example.com', name: 'Lisa', category: 'Not interested', stage: 'Closed', reply: 'No thanks, not right now.', repliedAt: ago(30), sendLabel: '', gmail: '#' }
+  ];
 })();
 blob_ = function (id) {
   var f = DEMO.fileData[id]; if (!f) return null;
@@ -60,7 +67,8 @@ function demoData() {
     files: DEMO.files.map(function (f) {
       return Object.assign({ usedBy: DEMO.emails.filter(function (e) { return e.image === f.id || e.attachments.indexOf(f.id) >= 0; }).map(function (e) { return e.id; }) }, f);
     }),
-    log: DEMO.log.slice().reverse()
+    log: DEMO.log.slice().reverse(),
+    leads: DEMO.leads
   }));
 }
 function demoLog(id, to, st, d) { DEMO.log.push({ when: Utilities.formatDate(new Date()), id: String(id), to: to, status: st, detail: d || '' }); }
@@ -102,6 +110,19 @@ var API = {
     DEMO.fileData[id] = { mime: mime, bytes: bytes, name: name };
     DEMO.files.push({ id: id, name: name, type: mime, kb: Math.round(bytes.length / 1024), uploaded: Utilities.formatDate(new Date(), '', 'd MMM yyyy'), kind: kind });
     var d = demoData(); d.uploaded = { id: id, name: name, kind: kind }; return d;
+  },
+  apiCheckReplies: function () { var d = demoData(); d.repliesFound = 0; return d; },
+  apiLeadAction: function (email, act) {
+    DEMO.leads.forEach(function (l) {
+      if (l.email !== email) return;
+      if (act === 'send') { l.stage = /follow/i.test(l.sendLabel) ? 'Follow-up sent' : 'Next step sent'; l.sendLabel = /follow/i.test(l.sendLabel) ? '' : 'Send follow-up now'; }
+      if (act === 'booked') { l.stage = 'Booked'; l.sendLabel = ''; }
+      if (act === 'handled') l.stage = 'Handled';
+      if (act === 'notInterested') { l.category = 'Not interested'; l.stage = 'Closed'; l.sendLabel = ''; }
+      if (act === 'interested') { l.category = 'Interested'; l.stage = 'Next step sent'; l.sendLabel = 'Send follow-up now'; }
+      if (act === 'question') { l.category = 'Question'; l.stage = 'Needs you'; l.sendLabel = ''; }
+    });
+    return demoData();
   },
   apiDeleteFile: function (id) { DEMO.files = DEMO.files.filter(function (f) { return f.id !== id; }); return demoData(); }
 };

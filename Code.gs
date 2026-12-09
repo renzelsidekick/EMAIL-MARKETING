@@ -40,15 +40,52 @@ const DEFAULT_SETTINGS = {
   headerAccent: 'Unlimited',
   tagline: '14 days. As many classes as you like. Just $45.',
   studioLine: 'Studio Pilates Maroochydore, GD Level 571, 154-164 Horton Parade, Maroochydore QLD 4558. Ph 0482 695 008',
-  footerNote: "You're receiving this because you've been in touch with Studio Pilates Maroochydore."
-};
+  footerNote: "You're receiving this because you've been in touch with Studio Pilates Maroochydore.",
 
-const SHEETS = { EMAILS: 'Emails', RECIPIENTS: 'Recipients', FILES: 'Files', LOG: 'Send Log' };
+  // Reply automation (edit in the dashboard's Settings tab)
+  replyOn: 'on',          // 'on' or 'off'
+  replyMode: 'auto',      // 'auto' = send the next step straight away, 'draft' = save as a Gmail draft to check first
+  followUpDays: '2',      // days after the next step before the follow-up goes, if they haven't booked
+  reply1: [
+    'Hi {client_name},',
+    '',
+    "That's great to hear, we'd love to have you!",
+    '',
+    "Here's how to get started with your Two Week Unlimited Trial:",
+    '',
+    '1. [Grab your trial here]({link}) ($45 for 14 days of unlimited classes)',
+    '2. Book your first class. Your 14 days start from that class',
+    "3. Arrive about 10 minutes early and we'll get you all set up",
+    '',
+    "If it's easier, just reply with a day and time that suits you and we'll book you in.",
+    '',
+    'Tash',
+    'Studio Pilates Maroochydore'
+  ].join('\n'),
+  reply2: [
+    'Hi {client_name},',
+    '',
+    "Just checking in to see if you've had a chance to book your first class.",
+    '',
+    "If you'd like a hand, reply with a day and time that suits and we'll lock it in for you. Or [grab your trial here]({link}) whenever you're ready.",
+    '',
+    'Tash',
+    'Studio Pilates Maroochydore'
+  ].join('\n'),
+  interestWords: "yes, yep, yeah, yes please, keen, interested, sign me up, count me in, i'm in, im in, love to, i'd love, id love, book me, how do i book, how do i sign up, how do i start, how do i join, sounds good, sounds great, let's do it, lets do it, i'll try, want to try, want to start, want to book, i'll come, ill come",
+  noWords: 'not interested, no thanks, no thank you, not for me, unsubscribe, remove me, stop emailing, take me off, not right now, maybe later'
+};
+const LONG_SETTINGS = ['reply1', 'reply2', 'interestWords', 'noWords'];
+
+const SHEETS = { EMAILS: 'Emails', RECIPIENTS: 'Recipients', FILES: 'Files', LOG: 'Send Log', LEADS: 'Replies', THREADS: 'Threads' };
 const EMAIL_HEADERS = ['ID', 'Name', 'Status', 'Send At', 'Audience', 'Subject', 'Preview Text', 'Body',
   'Button Label', 'Button Link', 'Image', 'Attachments', 'Updated'];
 const RECIPIENT_HEADERS = ['First Name', 'Email', 'Group', 'Trial Started', 'Unsubscribed', 'Notes'];
 const FILE_HEADERS = ['File ID', 'Name', 'Type', 'Size (KB)', 'Uploaded', 'Kind'];
 const LOG_HEADERS = ['Timestamp', 'Email #', 'Recipient', 'Status', 'Detail'];
+const LEAD_HEADERS = ['Email', 'First Name', 'Category', 'Stage', 'Their Reply', 'Replied At', 'Thread ID', 'Last Msg ID',
+  'Draft ID', 'Step 1 At', 'Step 2 At', 'Email #', 'Notes'];
+const THREAD_HEADERS = ['Thread ID', 'Email #', 'Recipient', 'Sent At'];
 
 // Migra palette
 const THEME = {
@@ -80,6 +117,8 @@ function setupSheets() {
   ensureSheet_(ss, SHEETS.RECIPIENTS, RECIPIENT_HEADERS);
   ensureSheet_(ss, SHEETS.FILES, FILE_HEADERS);
   ensureSheet_(ss, SHEETS.LOG, LOG_HEADERS);
+  ensureSheet_(ss, SHEETS.LEADS, LEAD_HEADERS);
+  ensureSheet_(ss, SHEETS.THREADS, THREAD_HEADERS);
   const seeded = seedEmails_(ss);
   styleSheets_(ss);
   ss.toast((seeded ? seeded + ' trial email drafts added. ' : '') +
@@ -114,6 +153,11 @@ function stopAutomation() {
 /* ------------------------------------------------------------------ */
 
 function doGet() {
+  // The dashboard page is only for the studio account itself
+  const me = Session.getEffectiveUser().getEmail().toLowerCase();
+  if (String(Session.getActiveUser().getEmail() || '').toLowerCase() !== me) {
+    return HtmlService.createHtmlOutput('<p style="font-family:Arial,sans-serif">This page is private.</p>');
+  }
   return HtmlService.createHtmlOutputFromFile('Dashboard')
     .setTitle('SP Maroochydore Email Marketing')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
@@ -188,10 +232,11 @@ function getDashboardData() {
     emails: outEmails,
     groups: Object.keys(groups).sort().map(function (k) { return groups[k]; }),
     members: recipients.map(function (r) {
-      return { name: r.firstName, email: r.email, group: r.groupText, trialStarted: r.trialStarted, unsubscribed: r.unsubscribed, sent: sentCount[r.email] || 0 };
+      return { name: r.firstName, email: r.email, group: r.groupText, trialStarted: r.trialStarted, unsubscribed: r.unsubscribed, inConversation: r.inConversation, sent: sentCount[r.email] || 0 };
     }),
     files: files.map(function (f) { f.usedBy = usedBy[f.id] || []; return f; }),
-    log: log
+    log: log,
+    leads: leadsForDashboard_(account)
   };
 }
 
@@ -285,8 +330,9 @@ function apiSendNow(id) {
     for (let i = 0; i < limit && Date.now() - start < 240000; i++) {
       const r = pending[i];
       try {
-        sendOne_(email, r, false, settings);
+        const tid = sendOne_(email, r, false, settings);
         log_(email.id, r.email, 'SENT', 'Sent manually');
+        trackThread_(tid, email.id, r.email);
         sent++;
       } catch (err) {
         const msg = String(err && err.message || err);
@@ -321,8 +367,13 @@ function apiSaveSettings(s) {
   s = s || {};
   const out = getSettings_();
   Object.keys(DEFAULT_SETTINGS).forEach(function (k) {
-    if (s[k] !== undefined) out[k] = String(s[k]).trim().slice(0, 400);
+    if (s[k] !== undefined) out[k] = String(s[k]).trim().slice(0, LONG_SETTINGS.indexOf(k) >= 0 ? 5000 : 400);
   });
+  out.replyOn = out.replyOn === 'off' ? 'off' : 'on';
+  out.replyMode = out.replyMode === 'draft' ? 'draft' : 'auto';
+  const days = Math.round(Number(out.followUpDays));
+  if (!(days >= 1 && days <= 14)) throw new Error('Follow-up days must be a number from 1 to 14.');
+  out.followUpDays = String(days);
   ['replyTo', 'testEmail'].forEach(function (k) {
     if (!isEmail_(out[k])) throw new Error('"' + k + '" needs to be a valid email address.');
   });
@@ -485,10 +536,13 @@ function processDue() {
   if (!lock.tryLock(5000)) return;
   try {
     checkUnsubscribeEmails_();
+    const settings = getSettings_();
+    if (settings.replyOn === 'on') {
+      try { handleReplies_(settings); sendFollowUps_(settings); } catch (err) { console.warn('Reply automation: ' + err); }
+    }
     const problems = preflight_();
     if (problems.length) { console.warn('Blocked: ' + problems.join(' | ')); return; }
     const now = new Date();
-    const settings = getSettings_();
     const recipients = getRecipients_();
     const emails = getEmails_();
     const history = getHistory_();
@@ -518,8 +572,9 @@ function processDue() {
       for (let j = 0; j < pending.length && budget > 0; j++) {
         const r = pending[j];
         try {
-          sendOne_(email, r, false, settings);
+          const tid = sendOne_(email, r, false, settings);
           log_(email.id, r.email, 'SENT', '');
+          trackThread_(tid, email.id, r.email);
         } catch (err) {
           const msg = String(err && err.message || err);
           log_(email.id, r.email, 'FAILED', msg);
@@ -543,7 +598,8 @@ function sendOne_(email, r, isTest, settings) {
   if (typeof Gmail !== 'undefined') {
     const raw = buildMime_({ to: to, subject: subject, text: m.text, html: m.html, unsubUrl: m.unsubUrl,
       inline: m.inline, attachments: m.attachments, settings: S });
-    Gmail.Users.Messages.send({ raw: Utilities.base64EncodeWebSafe(raw, Utilities.Charset.UTF_8) }, 'me');
+    const res = Gmail.Users.Messages.send({ raw: Utilities.base64EncodeWebSafe(raw, Utilities.Charset.UTF_8) }, 'me');
+    return res && res.threadId ? String(res.threadId) : '';
   } else {
     const opts = { htmlBody: m.html, name: S.fromName, replyTo: S.replyTo };
     if (m.inline.length) {
@@ -941,6 +997,7 @@ function getRecipients_() {
   if (!sh || sh.getLastRow() < 2) return [];
   const values = sh.getDataRange().getValues();
   const col = colMap_(values[0], RECIPIENT_HEADERS);
+  const talking = conversationEmails_();
   const seen = {};
   const out = [];
   values.slice(1).forEach(function (row) {
@@ -957,7 +1014,8 @@ function getRecipients_() {
       groups: groups,
       groupNames: names,
       trialStarted: isYes_(row[col['trial started']]),
-      unsubscribed: isYes_(row[col['unsubscribed']])
+      unsubscribed: isYes_(row[col['unsubscribed']]),
+      inConversation: !!talking[email]
     });
   });
   return out;
@@ -965,7 +1023,8 @@ function getRecipients_() {
 
 function audienceFor_(email, recipients) {
   const a = String(email.audience || 'all');
-  let list = recipients.filter(function (r) { return !r.unsubscribed; });
+  // People who replied are handled by the reply automation, not the campaign
+  let list = recipients.filter(function (r) { return !r.unsubscribed && !r.inConversation; });
   let m;
   if (a === 'not_started') {
     list = list.filter(function (r) { return !r.trialStarted; });
@@ -1031,6 +1090,422 @@ function preflight_(emails, recipients, settings) {
     if (e.status === 'Scheduled' && !e.body) problems.push('"' + e.name + '" is scheduled but has no message.');
   });
   return problems;
+}
+
+/* ------------------------------------------------------------------ */
+/* GitHub link: the same dashboard on GitHub Pages talks to this app    */
+/* through doPost, with a private access key (Settings tab).            */
+/* ------------------------------------------------------------------ */
+
+const BRIDGE_FUNCS = ['getDashboardData', 'apiPreview', 'apiPreviewDraft', 'apiSaveEmail', 'apiDuplicateEmail', 'apiDeleteEmail',
+  'apiSendTestDraft', 'apiSendNow', 'apiStart', 'apiStop', 'apiSaveSettings', 'apiImportMembers', 'apiSetMember',
+  'apiUploadFile', 'apiDeleteFile', 'apiCheckReplies', 'apiLeadAction'];
+
+function doPost(e) {
+  let out;
+  try {
+    const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const key = PropertiesService.getScriptProperties().getProperty('API_KEY');
+    if (!key || typeof req.key !== 'string' || req.key !== key) {
+      throw new Error('Access key not recognised. Copy it again from Settings in the private dashboard.');
+    }
+    if (BRIDGE_FUNCS.indexOf(req.fn) < 0) throw new Error('Unknown action.');
+    out = { ok: true, result: globalThis[req.fn].apply(null, Array.isArray(req.args) ? req.args : []) };
+  } catch (err) {
+    out = { ok: false, error: String(err && err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// Only available in the private dashboard, never through doPost
+function apiGetAccessKey(rotate) {
+  const props = PropertiesService.getScriptProperties();
+  let key = props.getProperty('API_KEY');
+  if (!key || rotate) {
+    key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    props.setProperty('API_KEY', key);
+  }
+  return key;
+}
+
+/* ------------------------------------------------------------------ */
+/* Reply automation                                                    */
+/* Every run (and "Check for replies now") looks for replies to         */
+/* campaign emails. Interested: next step goes in the same thread, then */
+/* a follow-up if they haven't booked. Questions wait for a person.     */
+/* Not interested: no more emails.                                      */
+/* ------------------------------------------------------------------ */
+
+const REPLY_LABELS = { 'Interested': 'Email Marketing/Interested', 'Question': 'Email Marketing/Needs you', 'Not interested': 'Email Marketing/Not interested' };
+
+function apiCheckReplies() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('The automation is running right now. Try again in a minute.');
+  let n = 0;
+  try {
+    const S = getSettings_();
+    n = handleReplies_(S);
+    sendFollowUps_(S);
+  } finally { lock.releaseLock(); }
+  const d = getDashboardData();
+  d.repliesFound = n;
+  return d;
+}
+
+// action: send | booked | handled | notInterested | interested | question
+function apiLeadAction(email, action) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('The automation is running right now. Try again in a minute.');
+  try {
+    const S = getSettings_();
+    const lead = getLeads_().byEmail[String(email).trim().toLowerCase()];
+    if (!lead) throw new Error('Reply not found.');
+    if (action === 'send') {
+      if (!(lead.draftId && sendDraft_(lead))) nextStep_(lead, S, true, false);
+    } else if (action === 'booked') {
+      deleteDraft_(lead); lead.stage = 'Booked'; setTrialStarted_(lead.email);
+    } else if (action === 'handled') {
+      deleteDraft_(lead); lead.stage = 'Handled';
+    } else if (action === 'notInterested') {
+      deleteDraft_(lead); lead.category = 'Not interested'; lead.stage = 'Closed';
+      markUnsubscribed_(lead.email, 'Replied: not interested');
+      labelThread_(lead.threadId, 'Not interested');
+    } else if (action === 'interested') {
+      lead.category = 'Interested';
+      nextStep_(lead, S, false, false);
+      labelThread_(lead.threadId, 'Interested');
+    } else if (action === 'question') {
+      deleteDraft_(lead); lead.category = 'Question'; lead.stage = 'Needs you';
+      labelThread_(lead.threadId, 'Question');
+    } else {
+      throw new Error('Unknown action');
+    }
+    saveLead_(lead);
+  } finally { lock.releaseLock(); }
+  return getDashboardData();
+}
+
+function handleReplies_(S) {
+  const tracked = trackedThreads_();
+  if (!Object.keys(tracked).length) return 0;
+  const me = Session.getEffectiveUser().getEmail().toLowerCase();
+  const leads = getLeads_();
+  syncDrafts_(leads, me);
+  const names = {};
+  getRecipients_().forEach(function (r) { names[r.email] = r.firstName; });
+  let handled = 0;
+  GmailApp.search('-from:me newer_than:21d', 0, 150).forEach(function (th) {
+    const t = tracked[th.getId()];
+    if (!t) return;
+    const msg = theirLatest_(th, me);
+    if (!msg) return;
+    const from = emailOf_(msg.getFrom());
+    const key = leads.byEmail[from] ? from : leads.byEmail[t.email] ? t.email : from;
+    let lead = leads.byEmail[key];
+    if (lead && lead.lastMsgId === msg.getId()) return;
+    handled++;
+    const text = newText_(msg.getPlainBody());
+    const fresh = !lead || lead.category === 'Auto-reply';
+    if (!lead) {
+      lead = { email: from, firstName: names[from] || names[t.email] || displayName_(msg.getFrom()), category: '', stage: '',
+        draftId: '', step1At: null, step2At: null, emailId: t.id, notes: '' };
+    }
+    lead.threadId = th.getId();
+    lead.lastMsgId = msg.getId();
+    lead.reply = text.slice(0, 1000);
+    lead.repliedAt = msg.getDate();
+    if (isAutoReply_(msg)) {
+      if (fresh) { lead.category = 'Auto-reply'; lead.stage = 'Ignored'; }
+      saveLead_(lead); leads.byEmail[lead.email] = lead;
+      return;
+    }
+    const cat = classify_(text, S);
+    if (cat === 'Not interested') {
+      deleteDraft_(lead);
+      lead.category = 'Not interested'; lead.stage = 'Closed';
+      markUnsubscribed_(lead.email, 'Replied: not interested');
+    } else if (!fresh) {
+      // Already talking to us: a real person takes it from here
+      deleteDraft_(lead);
+      lead.stage = 'Replied again: needs you';
+    } else if (cat === 'Interested') {
+      lead.category = 'Interested';
+      // A reply with a question gets the next step as a draft, so a person can answer it too
+      try { nextStep_(lead, S, false, /\?/.test(text)); } catch (err) { lead.stage = 'Needs you'; lead.notes = String(err.message || err); }
+    } else {
+      lead.category = 'Question'; lead.stage = 'Needs you';
+    }
+    labelThread_(th, /needs you/i.test(lead.stage) && lead.category !== 'Not interested' ? 'Question' : lead.category);
+    log_(lead.emailId || '-', lead.email, 'REPLY IN', lead.category + ': ' + lead.stage);
+    saveLead_(lead); leads.byEmail[lead.email] = lead;
+  });
+  return handled;
+}
+
+function sendFollowUps_(S) {
+  const days = Math.max(1, Number(S.followUpDays) || 2);
+  const started = {};
+  getRecipients_().forEach(function (r) { if (r.trialStarted) started[r.email] = true; });
+  const now = Date.now();
+  getLeads_().list.forEach(function (l) {
+    if (l.category !== 'Interested' || l.stage !== 'Next step sent' || l.step2At || !l.step1At) return;
+    if (started[l.email]) { l.stage = 'Booked'; saveLead_(l); return; }
+    if (now - l.step1At.getTime() < days * 864e5) return;
+    try { nextStep_(l, S, false, false); saveLead_(l); } catch (err) { console.warn('Follow-up ' + l.email + ': ' + err); }
+  });
+}
+
+// Sends (or drafts) step 1 (next step) or step 2 (follow-up) as a reply in their thread
+function nextStep_(lead, S, forceSend, hold) {
+  const step = !lead.step1At ? 1 : !lead.step2At ? 2 : 0;
+  if (!step) throw new Error('The next step and follow-up have both gone to ' + lead.email + ' already.');
+  const th = GmailApp.getThreadById(lead.threadId);
+  if (!th) throw new Error('Could not find the email conversation.');
+  const msg = theirLatest_(th, Session.getEffectiveUser().getEmail().toLowerCase());
+  if (!msg) throw new Error('Could not find their reply.');
+  const body = renderReply_(step === 1 ? S.reply1 : S.reply2, lead.firstName, S);
+  const opts = { htmlBody: body.html, name: S.fromName };
+  const label = step === 1 ? 'Next step' : 'Follow-up';
+  deleteDraft_(lead);
+  if (forceSend || (S.replyMode === 'auto' && !hold)) {
+    msg.reply(body.text, opts);
+    if (step === 1) lead.step1At = new Date(); else lead.step2At = new Date();
+    lead.stage = label + ' sent';
+    log_(lead.emailId || '-', lead.email, 'REPLY OUT', label + ' sent');
+  } else {
+    lead.draftId = msg.createDraftReply(body.text, opts).getId();
+    lead.stage = label + ' ready to send' + (hold ? ' (they asked a question)' : '');
+    log_(lead.emailId || '-', lead.email, 'DRAFT', label + ' saved as a Gmail draft');
+  }
+}
+
+function sendDraft_(lead) {
+  try {
+    GmailApp.getDraft(lead.draftId).send();
+  } catch (err) { lead.draftId = ''; return false; }
+  const step2 = /^Follow-up/.test(lead.stage);
+  if (step2) lead.step2At = new Date(); else lead.step1At = new Date();
+  lead.stage = (step2 ? 'Follow-up' : 'Next step') + ' sent';
+  lead.draftId = '';
+  log_(lead.emailId || '-', lead.email, 'REPLY OUT', (step2 ? 'Follow-up' : 'Next step') + ' sent from draft');
+  return true;
+}
+
+function deleteDraft_(lead) {
+  if (!lead.draftId) return;
+  try { GmailApp.getDraft(lead.draftId).deleteDraft(); } catch (err) { /* already sent or deleted */ }
+  lead.draftId = '';
+}
+
+// Drafts sent or deleted straight from Gmail: update the stage to match
+function syncDrafts_(leads, me) {
+  const pending = leads.list.filter(function (l) { return l.draftId; });
+  if (!pending.length) return;
+  const ids = {};
+  GmailApp.getDrafts().forEach(function (d) { ids[d.getId()] = true; });
+  pending.forEach(function (l) {
+    if (ids[l.draftId]) return;
+    const step2 = /^Follow-up/.test(l.stage);
+    const sentAt = myReplyAfter_(l, me);
+    l.draftId = '';
+    if (sentAt) {
+      if (step2) l.step2At = sentAt; else l.step1At = sentAt;
+      l.stage = (step2 ? 'Follow-up' : 'Next step') + ' sent';
+    } else {
+      l.stage = 'Needs you';
+    }
+    saveLead_(l);
+  });
+}
+
+function myReplyAfter_(l, me) {
+  try {
+    const msgs = GmailApp.getThreadById(l.threadId).getMessages();
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i];
+      if (!m.isDraft() && emailOf_(m.getFrom()) === me && (!l.repliedAt || m.getDate() > l.repliedAt)) return m.getDate();
+    }
+  } catch (err) { /* thread gone */ }
+  return null;
+}
+
+function theirLatest_(th, me) {
+  const msgs = th.getMessages();
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    if (m.isDraft()) continue;
+    const f = emailOf_(m.getFrom());
+    if (f && f !== me) return m;
+  }
+  return null;
+}
+
+function classify_(text, S) {
+  const t = String(text || '').toLowerCase().replace(/[‘’]/g, "'");
+  const has = function (list) {
+    return String(list || '').split(',').map(function (w) { return w.trim().toLowerCase(); }).filter(String).some(function (w) {
+      const safe = w.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+      return new RegExp('(^|[^a-z])' + safe + '($|[^a-z])').test(t);
+    });
+  };
+  if (has(S.noWords)) return 'Not interested';
+  if (has(S.interestWords)) return 'Interested';
+  return 'Question';
+}
+
+// Just the new part of their reply, without the quoted email below it
+function newText_(body) {
+  const lines = String(body || '').replace(/\r/g, '').split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\s*>/.test(l)) break;
+    if (/^\s*On\s.+/i.test(l) && /wrote:\s*$/i.test(l + ' ' + (lines[i + 1] || ''))) break;
+    if (/^\s*-{2,}\s*Original Message/i.test(l) || /^\s*From:\s/i.test(l) || /^\s*Sent from my /i.test(l) || /^\s*_{5,}/.test(l)) break;
+    out.push(l);
+  }
+  return out.join('\n').trim() || String(body || '').trim().slice(0, 500);
+}
+
+function isAutoReply_(msg) {
+  const subj = String(msg.getSubject() || '');
+  const from = String(msg.getFrom() || '');
+  if (/mailer-daemon|postmaster|no-?reply/i.test(from)) return true;
+  if (/^(auto(matic)?[\s-]?reply|out of (the )?office|away from|autoreply|undeliverable|delivery status)/i.test(subj)) return true;
+  try { const h = msg.getHeader('Auto-Submitted'); if (h && !/^no$/i.test(h)) return true; } catch (err) { /* no header */ }
+  return false;
+}
+
+function renderReply_(tpl, first, S) {
+  const filled = personalise_(String(tpl || ''), firstName_(first)).replace(/\{(link|trial_link)\}/gi, S.defaultLink);
+  const html = [];
+  const text = [];
+  parseBody_(filled).forEach(function (b) {
+    if (b.h) { html.push('<p style="margin:16px 0 6px;"><strong>' + inline_(b.h) + '</strong></p>'); text.push(plain_(b.h)); }
+    else if (b.list) {
+      const tag = b.list === 'ul' ? 'ul' : 'ol';
+      html.push('<' + tag + ' style="margin:0 0 14px;padding-left:22px;">' + b.items.map(function (it) { return '<li style="margin:0 0 6px;">' + inline_(it) + '</li>'; }).join('') + '</' + tag + '>');
+      text.push(b.items.map(function (it, n) { return (tag === 'ul' ? '- ' : (n + 1) + '. ') + plain_(it); }).join('\n'));
+    } else { html.push('<p style="margin:0 0 14px;">' + inline_(b.p) + '</p>'); text.push(plain_(b.p)); }
+  });
+  return {
+    text: text.join('\n\n'),
+    html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:' + THEME.espresso + ';">' + html.join('') + '</div>'
+  };
+}
+
+function labelThread_(threadOrId, cat) {
+  try {
+    const name = REPLY_LABELS[cat];
+    if (!name) return;
+    const th = typeof threadOrId === 'string' ? GmailApp.getThreadById(threadOrId) : threadOrId;
+    if (!th) return;
+    if (!GmailApp.getUserLabelByName('Email Marketing')) GmailApp.createLabel('Email Marketing');
+    const label = GmailApp.getUserLabelByName(name) || GmailApp.createLabel(name);
+    th.addLabel(label);
+  } catch (err) { console.warn('Label: ' + err); }
+}
+
+function trackThread_(tid, id, email) {
+  if (!tid) return;
+  ensureSheet_(ss_(), SHEETS.THREADS, THREAD_HEADERS).appendRow([tid, id, email, new Date()]);
+}
+
+function trackedThreads_() {
+  const sh = ss_().getSheetByName(SHEETS.THREADS);
+  const out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues().forEach(function (r) {
+    if (r[0]) out[String(r[0])] = { id: r[1], email: String(r[2]).trim().toLowerCase() };
+  });
+  return out;
+}
+
+function getLeads_() {
+  const out = { byEmail: {}, list: [] };
+  const sh = ss_().getSheetByName(SHEETS.LEADS);
+  if (!sh || sh.getLastRow() < 2) return out;
+  const values = sh.getDataRange().getValues();
+  const c = colMap_(values[0], LEAD_HEADERS);
+  values.slice(1).forEach(function (r, i) {
+    const email = String(r[c['email']] || '').trim().toLowerCase();
+    if (!email) return;
+    const lead = {
+      row: i + 2, email: email, firstName: String(r[c['first name']] || ''), category: String(r[c['category']] || ''),
+      stage: String(r[c['stage']] || ''), reply: String(r[c['their reply']] || ''), repliedAt: toDate_(r[c['replied at']]),
+      threadId: String(r[c['thread id']] || ''), lastMsgId: String(r[c['last msg id']] || ''), draftId: String(r[c['draft id']] || ''),
+      step1At: toDate_(r[c['step 1 at']]), step2At: toDate_(r[c['step 2 at']]), emailId: r[c['email #']], notes: String(r[c['notes']] || '')
+    };
+    out.byEmail[email] = lead;
+    out.list.push(lead);
+  });
+  return out;
+}
+
+function saveLead_(lead) {
+  const sh = ensureSheet_(ss_(), SHEETS.LEADS, LEAD_HEADERS);
+  const width = sh.getLastColumn();
+  const c = colMap_(sh.getRange(1, 1, 1, width).getValues()[0], LEAD_HEADERS);
+  const row = lead.row ? sh.getRange(lead.row, 1, 1, width).getValues()[0] : new Array(width).fill('');
+  row[c['email']] = lead.email;
+  row[c['first name']] = textCell_(lead.firstName || '');
+  row[c['category']] = lead.category || '';
+  row[c['stage']] = textCell_(lead.stage || '');
+  row[c['their reply']] = textCell_(lead.reply || '');
+  row[c['replied at']] = lead.repliedAt || '';
+  row[c['thread id']] = textCell_(lead.threadId || '');
+  row[c['last msg id']] = textCell_(lead.lastMsgId || '');
+  row[c['draft id']] = textCell_(lead.draftId || '');
+  row[c['step 1 at']] = lead.step1At || '';
+  row[c['step 2 at']] = lead.step2At || '';
+  row[c['email #']] = lead.emailId || '';
+  row[c['notes']] = textCell_(lead.notes || '');
+  if (lead.row) sh.getRange(lead.row, 1, 1, width).setValues([row]);
+  else { sh.getRange(sh.getLastRow() + 1, 1, 1, width).setValues([row]); lead.row = sh.getLastRow(); }
+}
+
+// Anyone mid-conversation is left out of campaign emails
+function conversationEmails_() {
+  const out = {};
+  getLeads_().list.forEach(function (l) {
+    if (l.category === 'Interested' || l.category === 'Question') out[l.email] = true;
+  });
+  return out;
+}
+
+function setTrialStarted_(email) {
+  const sh = ss_().getSheetByName(SHEETS.RECIPIENTS);
+  if (!sh || sh.getLastRow() < 2) return;
+  const values = sh.getDataRange().getValues();
+  const col = colMap_(values[0], RECIPIENT_HEADERS);
+  for (let i = 1; i < values.length; i++) {
+    if (String(values[i][col['email']]).trim().toLowerCase() === email && !isYes_(values[i][col['trial started']])) {
+      sh.getRange(i + 1, col['trial started'] + 1).setValue('Yes (' + fmt_(new Date(), 'd MMM yyyy') + ', replied)');
+    }
+  }
+}
+
+function leadsForDashboard_(account) {
+  return getLeads_().list.filter(function (l) { return l.category !== 'Auto-reply'; }).map(function (l) {
+    const step = !l.step1At ? 1 : !l.step2At ? 2 : 0;
+    return {
+      email: l.email, name: l.firstName, category: l.category, stage: l.stage, reply: l.reply,
+      repliedAt: l.repliedAt ? fmt_(l.repliedAt) : '', sortKey: l.repliedAt ? l.repliedAt.getTime() : 0,
+      sendLabel: l.category !== 'Interested' || /^(Booked|Closed|Handled)$/.test(l.stage) ? '' : l.draftId ? (step === 2 ? 'Send follow-up draft' : 'Send next step draft') :
+        step === 1 ? 'Send next step' : step === 2 && /sent$/.test(l.stage) ? 'Send follow-up now' : '',
+      gmail: 'https://mail.google.com/mail/?authuser=' + encodeURIComponent(account) + '#all/' + l.threadId
+    };
+  }).sort(function (a, b) { return b.sortKey - a.sortKey; });
+}
+
+function emailOf_(from) {
+  const m = String(from || '').match(/[^\s<>"]+@[^\s<>"]+/);
+  return m ? m[0].toLowerCase() : '';
+}
+
+function displayName_(from) {
+  const n = String(from || '').split('<')[0].replace(/"/g, '').trim();
+  return n.indexOf('@') >= 0 ? '' : n.split(/\s+/)[0] || '';
 }
 
 /* ------------------------------------------------------------------ */
