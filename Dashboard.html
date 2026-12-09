@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Asap:wght@400;500;600;700&family=Asap+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@1,9..144,600;1,9..144,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
   /* Migra palette: #341102 #703105 #664728 #FFF8E8 #CFAC75 */
@@ -17,9 +17,9 @@
     --ok: #55693d; --ok-soft: #e4e8d2; --warn: #94621a; --warn-soft: #f6e6c4; --bad: #8f2f1c; --bad-soft: #f3d9cf;
     --radius: 18px;
     --shadow: 0 1px 2px rgba(52,17,2,.05), 0 10px 28px rgba(52,17,2,.08);
-    --display: "Playfair Display", Georgia, serif;
-    --sans: "Asap", system-ui, -apple-system, "Segoe UI", sans-serif;
-    --cond: "Asap Condensed", "Arial Narrow", sans-serif;
+    --display: "Fraunces", Georgia, serif;
+    --sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --cond: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--espresso); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
@@ -30,9 +30,9 @@
   header::after { content: ""; position: absolute; right: -90px; top: 30px; width: 320px; height: 320px; border-radius: 50%; border: 1px solid rgba(207,172,117,.28); }
   header::before { content: ""; position: absolute; right: -46px; top: 74px; width: 232px; height: 232px; border-radius: 50%; border: 1px solid rgba(207,172,117,.18); }
   .eyebrow { font-family: var(--cond); font-size: 13px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--tan); }
-  h1 { font-family: var(--display); font-weight: 900; font-size: clamp(44px, 7vw, 78px); line-height: 1; margin: 16px 0 10px; letter-spacing: -.015em; }
+  h1 { font-family: var(--display); font-style: italic; font-weight: 700; font-size: clamp(44px, 7vw, 76px); line-height: 1.02; margin: 18px 0 8px; letter-spacing: -.01em; }
   h1 span { color: var(--tan); }
-  .tagline { font-family: var(--cond); font-weight: 600; font-size: 20px; letter-spacing: .02em; color: var(--tan-2); margin: 0 0 28px; }
+  .tagline { font-family: var(--display); font-style: italic; font-weight: 600; font-size: 22px; color: var(--tan-2); margin: 0 0 28px; }
   .stats { display: flex; flex-wrap: wrap; gap: 18px 46px; }
   .stat .k { font-family: var(--cond); font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--tan-3); }
   .stat .v { font-size: 16px; font-weight: 600; margin-top: 4px; }
@@ -47,8 +47,8 @@
   main { padding: 36px 0 70px; }
   .grid { display: grid; grid-template-columns: 1fr 360px; gap: 28px; align-items: start; }
   @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
-  h2 { font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1.12; margin: 0 0 12px; }
-  h3 { font-family: var(--display); font-weight: 800; font-size: 23px; margin: 0 0 10px; }
+  h2 { font-family: var(--display); font-style: italic; font-weight: 700; font-size: 32px; line-height: 1.12; margin: 0 0 12px; }
+  h3 { font-family: var(--display); font-style: italic; font-weight: 700; font-size: 24px; margin: 0 0 10px; }
   p.lead { margin: 0 0 22px; color: var(--olive); max-width: 640px; }
   .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; }
   .card + .card { margin-top: 18px; }
@@ -58,7 +58,7 @@
   .head-row p.lead { margin: 0; }
 
   .email { display: grid; grid-template-columns: 44px 1fr auto; gap: 16px; align-items: center; }
-  .num { width: 44px; height: 44px; border-radius: 50%; background: var(--rust-soft); color: var(--rust); display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 20px; }
+  .num { width: 44px; height: 44px; border-radius: 50%; background: var(--rust-soft); color: var(--rust); display: grid; place-items: center; font-family: var(--display); font-style: italic; font-weight: 700; font-size: 20px; }
   .email .name { font-weight: 700; font-size: 17px; }
   .email .subj { color: var(--olive); font-size: 14px; margin-top: 2px; }
   .email .meta { color: var(--muted); font-size: 13px; margin-top: 6px; }
@@ -146,7 +146,7 @@
   .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0; }
   @media (max-width: 700px) { .summary { grid-template-columns: repeat(2, 1fr); } }
   .summary > div { background: var(--cream); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
-  .summary .n { font-family: var(--display); font-weight: 800; font-size: 30px; line-height: 1.1; }
+  .summary .n { font-family: var(--display); font-style: italic; font-weight: 700; font-size: 30px; line-height: 1.1; }
   .summary .n.new { color: var(--rust); }
   .tag-new { font-family: var(--cond); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--rust); background: var(--rust-soft); border-radius: 99px; padding: 3px 8px; margin-left: 6px; }
   .tag { display: inline-block; font-size: 12px; background: var(--tan-2); color: var(--espresso); border-radius: 99px; padding: 2px 9px; margin: 0 4px 4px 0; }

@@ -91,9 +91,9 @@ const THREAD_HEADERS = ['Thread ID', 'Email #', 'Recipient', 'Sent At'];
 const THEME = {
   espresso: '#341102', rust: '#703105', olive: '#664728', cream: '#FFF8E8', tan: '#CFAC75',
   bg: '#F4E9D3', line: '#E8D7B6', soft: '#E9D6B0',
-  serif: "'Playfair Display',Georgia,'Times New Roman',serif",
-  sans: "Asap,'Helvetica Neue',Helvetica,Arial,sans-serif",
-  cond: "'Asap Condensed','Arial Narrow',Arial,sans-serif"
+  serif: "Fraunces,Georgia,'Times New Roman',serif",          // Sunshine Six fonts
+  sans: "Manrope,'Helvetica Neue',Helvetica,Arial,sans-serif",
+  cond: "Manrope,'Helvetica Neue',Helvetica,Arial,sans-serif"
 };
 
 /* ------------------------------------------------------------------ */
@@ -686,7 +686,7 @@ function render_(email, r, settings, opts) {
   const text = [];
   parseBody_(personalise_(email.body, first)).forEach(function (b) {
     if (b.h) {
-      html.push('<h2 style="margin:26px 0 8px;font-family:' + T.serif + ';font-weight:800;font-size:21px;line-height:1.25;color:' + T.rust + ';">' + inline_(b.h) + '</h2>');
+      html.push('<h2 style="margin:26px 0 8px;font-family:' + T.serif + ';font-style:italic;font-weight:bold;font-size:20px;line-height:1.25;color:' + T.rust + ';">' + inline_(b.h) + '</h2>');
       text.push(plain_(b.h).toUpperCase());
     } else if (b.list) {
       const tag = b.list === 'ul' ? 'ul' : 'ol';
@@ -720,8 +720,8 @@ function render_(email, r, settings, opts) {
   const button = email.buttonLabel
     ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0;"><tr>' +
       '<td bgcolor="' + T.rust + '" style="background:' + T.rust + ';border-radius:12px;">' +
-      '<a href="' + esc_(link) + '" style="display:inline-block;padding:15px 30px;font-family:' + T.cond + ';' +
-      'font-size:17px;font-weight:bold;letter-spacing:.3px;color:' + T.cream + ';text-decoration:none;border-radius:12px;">' + esc_(email.buttonLabel) + '</a>' +
+      '<a href="' + esc_(link) + '" style="display:inline-block;padding:15px 30px;font-family:' + T.sans + ';' +
+      'font-size:16px;font-weight:bold;color:' + T.cream + ';text-decoration:none;border-radius:12px;">' + esc_(email.buttonLabel) + '</a>' +
       '</td></tr></table>'
     : '';
 
@@ -732,7 +732,7 @@ function render_(email, r, settings, opts) {
   const htmlDoc =
     '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">' +
-    '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Asap:wght@400;700&family=Asap+Condensed:wght@600;700&display=swap" rel="stylesheet">' +
+    '<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@1,400;1,700&family=Manrope:wght@400;700&display=swap" rel="stylesheet">' +
     '<title>' + esc_(subject) + '</title></head>' +
     '<body style="margin:0;padding:0;background:' + T.bg + ';">' +
     '<div style="display:none;max-height:0;overflow:hidden;opacity:0;">' + esc_(preview) + '</div>' +
@@ -741,10 +741,10 @@ function render_(email, r, settings, opts) {
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:' + T.cream +
     ';border:1px solid ' + T.line + ';border-radius:18px;overflow:hidden;">' +
     '<tr><td bgcolor="' + T.espresso + '" style="background:' + T.espresso + ';padding:28px 28px 24px;">' +
-    '<p style="margin:0 0 10px;font-family:' + T.cond + ';font-size:12px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:' + T.tan + ';">' + esc_(S.eyebrow) + '</p>' +
-    '<p style="margin:0;font-family:' + T.serif + ';font-weight:800;font-size:38px;line-height:1.08;color:' + T.cream + ';">' +
+    '<p style="margin:0 0 10px;font-family:' + T.sans + ';font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:bold;color:' + T.tan + ';">' + esc_(S.eyebrow) + '</p>' +
+    '<p style="margin:0;font-family:' + T.serif + ';font-style:italic;font-weight:bold;font-size:38px;line-height:1.1;color:' + T.cream + ';">' +
     esc_(S.headerTitle) + (S.headerAccent ? ' <span style="color:' + T.tan + ';">' + esc_(S.headerAccent) + '</span>' : '') + '</p>' +
-    (S.tagline ? '<p style="margin:10px 0 0;font-family:' + T.cond + ';font-size:16px;font-weight:600;letter-spacing:.3px;color:' + T.soft + ';">' + esc_(S.tagline) + '</p>' : '') +
+    (S.tagline ? '<p style="margin:8px 0 0;font-family:' + T.serif + ';font-style:italic;font-size:16px;color:' + T.soft + ';">' + esc_(S.tagline) + '</p>' : '') +
     '</td></tr>' +
     '<tr><td bgcolor="' + T.rust + '" style="background:' + T.rust + ';height:5px;line-height:5px;font-size:0;">&nbsp;</td></tr>' +
     imageRow +
@@ -1355,7 +1355,7 @@ function renderReply_(tpl, first, S) {
   });
   return {
     text: text.join('\n\n'),
-    html: '<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:' + THEME.espresso + ';">' + html.join('') + '</div>'
+    html: '<div style="font-family:' + THEME.sans + ';font-size:15px;line-height:1.55;color:' + THEME.espresso + ';">' + html.join('') + '</div>'
   };
 }
 
@@ -1500,7 +1500,7 @@ function styleSheets_(ss) {
     const all = sh.getRange(1, 1, sh.getMaxRows(), cols);
     sh.getBandings().forEach(function (b) { b.remove(); });
     all.applyRowBanding().setHeaderRowColor(THEME.espresso).setFirstRowColor(THEME.cream).setSecondRowColor('#F7EDD9');
-    all.setFontFamily('Asap').setFontSize(10).setFontColor(THEME.espresso).setVerticalAlignment('top');
+    all.setFontFamily('Manrope').setFontSize(10).setFontColor(THEME.espresso).setVerticalAlignment('top');
     sh.getRange(1, 1, 1, cols).setFontColor(THEME.cream).setFontWeight('bold').setVerticalAlignment('middle');
     sh.setRowHeight(1, 34);
     sh.setFrozenRows(1);
