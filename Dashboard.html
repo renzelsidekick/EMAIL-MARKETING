@@ -431,17 +431,6 @@
           </div>
           <div class="field"><label class="label" for="s-tagline">Tagline</label><input type="text" id="s-tagline"></div>
 
-          <div class="section-title">GitHub link</div>
-          <div class="field" id="gh-box">
-            <p class="muted" style="margin:0 0 10px;font-size:14px">The dashboard at renzelsidekick.github.io/EMAIL-MARKETING connects to the studio account with a private access key. Paste the key there once in each browser. Making a new key disconnects every browser using the old one.</p>
-            <div class="row-actions">
-              <button type="button" class="btn ghost small" id="gh-show">Show access key</button>
-              <button type="button" class="btn ghost small hidden" id="gh-copy">Copy</button>
-              <button type="button" class="btn danger small" id="gh-new">Make a new key</button>
-            </div>
-            <code id="gh-key" style="display:none;margin-top:10px;padding:8px 10px;word-break:break-all"></code>
-          </div>
-
           <div class="section-title">Reply automation</div>
           <div class="two">
             <div class="field"><label class="label" for="s-replyOn">Handle replies</label>
@@ -1153,24 +1142,6 @@
     $('l-rows').innerHTML = DATA.log.length ? DATA.log.map(function (l) {
       return '<tr><td class="muted">' + esc(l.when) + '</td><td>' + esc(l.id) + '</td><td>' + esc(l.to) + '</td><td>' + esc(l.status) + '</td><td class="muted">' + esc(l.detail) + '</td></tr>';
     }).join('') : '<tr><td colspan="5" class="muted">Nothing sent yet.</td></tr>';
-  }
-
-  /* ---------------- GitHub link key ---------------- */
-  function showKey(k) { $('gh-key').textContent = k; $('gh-key').style.display = 'block'; $('gh-copy').classList.remove('hidden'); }
-  if (window.IS_BRIDGE) {
-    $('gh-box').innerHTML = '<p class="muted" style="margin:0 0 10px;font-size:14px">This browser is connected to the live studio account with an access key.</p>' +
-      '<button type="button" class="btn ghost small" id="gh-out">Disconnect this browser</button>';
-    $('gh-out').addEventListener('click', function () { try { localStorage.removeItem('spm_key'); } catch (e) {} location.reload(); });
-  } else {
-    $('gh-show').addEventListener('click', function () { call('apiGetAccessKey', [false], showKey, this); });
-    $('gh-copy').addEventListener('click', function () {
-      try { navigator.clipboard.writeText($('gh-key').textContent).then(function () { toast('Key copied'); }, function () { toast('Select the key and copy it'); }); }
-      catch (e) { toast('Select the key and copy it'); }
-    });
-    $('gh-new').addEventListener('click', function () {
-      var b = this;
-      twoTap(b, 'Tap again: the old key stops working', function () { call('apiGetAccessKey', [true], function (k) { showKey(k); toast('New key made'); }, b); });
-    });
   }
 
   load();

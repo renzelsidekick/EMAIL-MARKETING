@@ -160,7 +160,8 @@ function doGet() {
   }
   return HtmlService.createHtmlOutputFromFile('Dashboard')
     .setTitle('SP Maroochydore Email Marketing')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);  // lets the GitHub link show this page
 }
 
 function getDashboardData() {
@@ -1090,42 +1091,6 @@ function preflight_(emails, recipients, settings) {
     if (e.status === 'Scheduled' && !e.body) problems.push('"' + e.name + '" is scheduled but has no message.');
   });
   return problems;
-}
-
-/* ------------------------------------------------------------------ */
-/* GitHub link: the same dashboard on GitHub Pages talks to this app    */
-/* through doPost, with a private access key (Settings tab).            */
-/* ------------------------------------------------------------------ */
-
-const BRIDGE_FUNCS = ['getDashboardData', 'apiPreview', 'apiPreviewDraft', 'apiSaveEmail', 'apiDuplicateEmail', 'apiDeleteEmail',
-  'apiSendTestDraft', 'apiSendNow', 'apiStart', 'apiStop', 'apiSaveSettings', 'apiImportMembers', 'apiSetMember',
-  'apiUploadFile', 'apiDeleteFile', 'apiCheckReplies', 'apiLeadAction'];
-
-function doPost(e) {
-  let out;
-  try {
-    const req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    const key = PropertiesService.getScriptProperties().getProperty('API_KEY');
-    if (!key || typeof req.key !== 'string' || req.key !== key) {
-      throw new Error('Access key not recognised. Copy it again from Settings in the private dashboard.');
-    }
-    if (BRIDGE_FUNCS.indexOf(req.fn) < 0) throw new Error('Unknown action.');
-    out = { ok: true, result: globalThis[req.fn].apply(null, Array.isArray(req.args) ? req.args : []) };
-  } catch (err) {
-    out = { ok: false, error: String(err && err.message || err) };
-  }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
-}
-
-// Only available in the private dashboard, never through doPost
-function apiGetAccessKey(rotate) {
-  const props = PropertiesService.getScriptProperties();
-  let key = props.getProperty('API_KEY');
-  if (!key || rotate) {
-    key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
-    props.setProperty('API_KEY', key);
-  }
-  return key;
 }
 
 /* ------------------------------------------------------------------ */
