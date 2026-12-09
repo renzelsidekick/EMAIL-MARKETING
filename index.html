@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SP Maroochydore Email Marketing (preview)</title>
+</head>
+<body style="margin:0;background:#341102;color:#FFF8E8;font:16px Arial,sans-serif;padding:40px">
+Loading the dashboard...
+<script>
+// Builds the preview from the real app files in this repo, with sample data (demo-mock.js).
+// Nothing is emailed from this page. Real sending runs in Google Apps Script (see README).
+(function () {
+  var files = ['Dashboard.html', 'Code.gs', 'Emails.gs', 'demo-mock.js'];
+  Promise.all(files.map(function (f) {
+    return fetch(f + '?v=' + Date.now()).then(function (r) { if (!r.ok) throw new Error(f); return r.text(); });
+  })).then(function (t) {
+    var js = (t[1] + '\n' + t[2] + '\n' + t[3]).replace(/<\/script/gi, '<\\/script');
+    var banner = '<div style="background:#CFAC75;color:#341102;font:600 14px Asap,Arial,sans-serif;text-align:center;padding:9px 16px">' +
+      'Preview with sample members. Everything works except real sending: nothing is emailed from this page.</div>';
+    var h = t[0].replace(/\r\n/g, '\n')
+      .replace('<base target="_top">', '')
+      .replace('<script>\n  var DATA', '<script>\n' + js + '\n<\/script>\n<script>\n  var DATA')
+      .replace('<body>', '<body>\n' + banner);
+    document.open(); document.write(h); document.close();
+  }).catch(function (err) { document.body.textContent = 'Could not load ' + err.message + '. Refresh to try again.'; });
+})();
+</script>
+</body>
+</html>
