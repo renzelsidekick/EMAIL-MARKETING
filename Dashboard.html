@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Asap:wght@400;500;600;700&family=Asap+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  /* Migra palette: #341102 #703105 #664728 #FFF8E8 #CFAC75 */
+  :root {
+    --espresso: #341102; --espresso-2: #4a1c07; --olive: #664728;
+    --rust: #703105; --rust-dark: #561f02; --rust-soft: #f0dcc4;
+    --tan: #CFAC75; --tan-2: #e2cda3; --tan-3: #b8935a;
+    --cream: #FFF8E8; --paper: #FFFCF4; --bg: #F4E9D3; --line: #E8D7B6; --muted: #7a6046;
+    --ok: #55693d; --ok-soft: #e4e8d2; --warn: #94621a; --warn-soft: #f6e6c4; --bad: #8f2f1c; --bad-soft: #f3d9cf;
+    --radius: 18px;
+    --shadow: 0 1px 2px rgba(52,17,2,.05), 0 10px 28px rgba(52,17,2,.08);
+    --display: "Playfair Display", Georgia, serif;
+    --sans: "Asap", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --cond: "Asap Condensed", "Arial Narrow", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--espresso); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+
+  header { background: radial-gradient(1100px 420px at 88% -20%, rgba(207,172,117,.30), transparent 60%), radial-gradient(700px 300px at 0% 120%, rgba(112,49,5,.45), transparent 60%), var(--espresso); color: var(--cream); position: relative; overflow: hidden; }
+  header .wrap { padding-top: 44px; padding-bottom: 36px; position: relative; z-index: 1; }
+  header::after { content: ""; position: absolute; right: -90px; top: 30px; width: 320px; height: 320px; border-radius: 50%; border: 1px solid rgba(207,172,117,.28); }
+  header::before { content: ""; position: absolute; right: -46px; top: 74px; width: 232px; height: 232px; border-radius: 50%; border: 1px solid rgba(207,172,117,.18); }
+  .eyebrow { font-family: var(--cond); font-size: 13px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--tan); }
+  h1 { font-family: var(--display); font-weight: 900; font-size: clamp(44px, 7vw, 78px); line-height: 1; margin: 16px 0 10px; letter-spacing: -.015em; }
+  h1 span { color: var(--tan); }
+  .tagline { font-family: var(--cond); font-weight: 600; font-size: 20px; letter-spacing: .02em; color: var(--tan-2); margin: 0 0 28px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 18px 46px; }
+  .stat .k { font-family: var(--cond); font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--tan-3); }
+  .stat .v { font-size: 16px; font-weight: 600; margin-top: 4px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+
+  nav { background: var(--espresso-2); position: sticky; top: 0; z-index: 5; }
+  nav .wrap { display: flex; gap: 4px; overflow-x: auto; }
+  nav button { background: none; border: 0; color: var(--tan-2); font: 700 14px var(--cond); letter-spacing: .18em; text-transform: uppercase; padding: 18px 16px 16px; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
+  nav button.on { color: var(--cream); border-bottom-color: var(--tan); }
+  nav button:hover { color: var(--cream); }
+
+  main { padding: 36px 0 70px; }
+  .grid { display: grid; grid-template-columns: 1fr 360px; gap: 28px; align-items: start; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+  h2 { font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1.12; margin: 0 0 12px; }
+  h3 { font-family: var(--display); font-weight: 800; font-size: 23px; margin: 0 0 10px; }
+  p.lead { margin: 0 0 22px; color: var(--olive); max-width: 640px; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; }
+  .card + .card { margin-top: 18px; }
+  .label { font-family: var(--cond); font-size: 12px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .head-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .head-row p.lead { margin: 0; }
+
+  .email { display: grid; grid-template-columns: 44px 1fr auto; gap: 16px; align-items: center; }
+  .num { width: 44px; height: 44px; border-radius: 50%; background: var(--rust-soft); color: var(--rust); display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-size: 20px; }
+  .email .name { font-weight: 700; font-size: 17px; }
+  .email .subj { color: var(--olive); font-size: 14px; margin-top: 2px; }
+  .email .meta { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .bar { height: 6px; border-radius: 99px; background: var(--tan-2); margin-top: 12px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--rust); border-radius: 99px; }
+  .right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .right .row-actions { justify-content: flex-end; }
+  @media (max-width: 640px) { .email { grid-template-columns: 44px 1fr; } .right { grid-column: 1 / -1; align-items: flex-start; } }
+
+  .pill { display: inline-block; font-family: var(--cond); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 5px 10px; border-radius: 99px; white-space: nowrap; }
+  .pill.draft { background: var(--tan-2); color: var(--espresso); }
+  .pill.scheduled { background: var(--rust-soft); color: var(--rust); }
+  .pill.sending, .pill.partly-sent, .pill.unsaved { background: var(--warn-soft); color: var(--warn); }
+  .pill.done, .pill.on, .pill.saved { background: var(--ok-soft); color: var(--ok); }
+  .pill.skipped, .pill.off { background: var(--bad-soft); color: var(--bad); }
+
+  .btn { font: 700 15px var(--cond); letter-spacing: .03em; border-radius: 12px; padding: 12px 20px; border: 1px solid transparent; cursor: pointer; transition: transform .05s, background .15s; }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary { background: var(--rust); color: var(--cream); }
+  .btn.primary:hover { background: var(--rust-dark); }
+  .btn.dark { background: var(--espresso); color: var(--cream); }
+  .btn.dark:hover { background: var(--espresso-2); }
+  .btn.ghost { background: transparent; color: var(--espresso); border-color: var(--tan-2); }
+  .btn.ghost:hover { background: var(--cream); border-color: var(--tan); }
+  .btn.danger { background: transparent; color: var(--bad); border-color: var(--bad-soft); }
+  .btn.danger:hover { background: var(--bad-soft); }
+  .btn.small { padding: 7px 13px; font-size: 14px; border-radius: 10px; }
+  .btn[disabled] { opacity: .5; cursor: default; }
+  .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .kv:last-of-type { border-bottom: 0; }
+  .kv b { font-weight: 700; text-align: right; word-break: break-all; }
+  .warnbox { background: var(--warn-soft); color: #5e3e0e; border-radius: 12px; padding: 12px 14px; font-size: 14px; margin-top: 14px; }
+  .warnbox ul { margin: 6px 0 0; padding-left: 18px; }
+
+  /* Forms */
+  .field { margin-bottom: 16px; }
+  .field > label, .field > .label { display: block; margin-bottom: 6px; }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 5px; }
+  input[type=text], input[type=url], input[type=email], input[type=search], input[type=datetime-local], select, textarea {
+    width: 100%; background: var(--cream); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font: 15px var(--sans); color: var(--espresso);
+  }
+  textarea { min-height: 360px; resize: vertical; line-height: 1.6; font-size: 15px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--rust); box-shadow: 0 0 0 3px rgba(112,49,5,.12); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .two { grid-template-columns: 1fr; } }
+  .check { display: flex; gap: 10px; align-items: center; font-size: 14px; margin: 6px 0 12px; }
+  .check input { width: 18px; height: 18px; accent-color: var(--rust); flex: none; }
+  .toolbar-fmt { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .toolbar-fmt button { background: var(--cream); border: 1px solid var(--line); border-radius: 9px; padding: 6px 11px; font: 700 13px var(--cond); color: var(--espresso); cursor: pointer; }
+  .toolbar-fmt button:hover { border-color: var(--tan); background: var(--paper); }
+  .section-title { font-family: var(--cond); font-size: 13px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--rust); margin: 26px 0 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .section-title:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .file-pick { display: flex; gap: 10px; align-items: center; }
+  .file-pick select { flex: 1; }
+  .atts { display: flex; flex-direction: column; gap: 2px; }
+
+  /* Editor layout */
+  .ed-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
+  .ed-top h2 { margin: 0; flex: 1; min-width: 200px; }
+  .ed-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 1020px) { .ed-grid { grid-template-columns: 1fr; } }
+  .pv { position: sticky; top: 72px; padding: 0; overflow: hidden; }
+  .pv .pv-head { padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--paper); }
+  .pv .pv-head b { display: block; margin-top: 2px; font-size: 15px; }
+  .pv iframe { display: block; width: 100%; height: calc(100vh - 170px); min-height: 520px; border: 0; background: var(--bg); }
+  .ed-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+  .ed-actions .spacer { flex: 1; }
+
+  /* Tables */
+  .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar input[type=search] { flex: 1; min-width: 220px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-family: var(--cond); font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  .tablewrap { overflow-x: auto; }
+
+  .drop { display: block; border: 2px dashed var(--tan-2); border-radius: 14px; background: var(--cream); padding: 26px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--rust); background: var(--rust-soft); }
+  .drop b { display: block; font-size: 16px; margin-bottom: 4px; }
+  .drop span { color: var(--muted); font-size: 14px; }
+  .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0; }
+  @media (max-width: 700px) { .summary { grid-template-columns: repeat(2, 1fr); } }
+  .summary > div { background: var(--cream); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .summary .n { font-family: var(--display); font-weight: 800; font-size: 30px; line-height: 1.1; }
+  .summary .n.new { color: var(--rust); }
+  .tag-new { font-family: var(--cond); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--rust); background: var(--rust-soft); border-radius: 99px; padding: 3px 8px; margin-left: 6px; }
+  .tag { display: inline-block; font-size: 12px; background: var(--tan-2); color: var(--espresso); border-radius: 99px; padding: 2px 9px; margin: 0 4px 4px 0; }
+  .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+  .linkbtn u { text-decoration: underline; text-decoration-color: var(--tan-2); text-underline-offset: 3px; }
+
+  .hidden { display: none !important; }
+  .loading { text-align: center; padding: 60px 0; color: var(--muted); }
+  .spin { width: 22px; height: 22px; border: 2px solid var(--tan-2); border-top-color: var(--rust); border-radius: 50%; animation: s .8s linear infinite; margin: 0 auto 10px; }
+  @keyframes s { to { transform: rotate(360deg); } }
+
+  .modal { position: fixed; inset: 0; background: rgba(52,17,2,.55); display: grid; place-items: center; padding: 20px; z-index: 30; }
+  .modal .box { background: var(--paper); border-radius: var(--radius); width: min(680px, 100%); height: min(88vh, 900px); display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow); }
+  .modal .top { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); gap: 12px; }
+  .modal iframe { flex: 1; border: 0; width: 100%; background: var(--bg); }
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--espresso); color: var(--cream); padding: 12px 18px; border-radius: 12px; font-weight: 600; font-size: 14px; box-shadow: var(--shadow); z-index: 40; max-width: 92vw; }
+  code { background: var(--tan-2); border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="eyebrow">Studio Pilates Maroochydore</div>
+    <h1>Email <span>Marketing</span></h1>
+    <p class="tagline">Two Week Unlimited Trial. 14 days, as many classes as you like, $45.</p>
+    <div class="stats">
+      <div class="stat"><div class="k">Automation</div><div class="v" id="s-auto">...</div></div>
+      <div class="stat"><div class="k">Members</div><div class="v" id="s-members">...</div></div>
+      <div class="stat"><div class="k">Next scheduled</div><div class="v" id="s-next">...</div></div>
+      <div class="stat"><div class="k">Unsubscribed</div><div class="v" id="s-unsub">...</div></div>
+    </div>
+  </div>
+</header>
+<nav>
+  <div class="wrap">
+    <button class="on" data-tab="overview">Emails</button>
+    <button data-tab="editor">Editor</button>
+    <button data-tab="members">Members</button>
+    <button data-tab="files">Files</button>
+    <button data-tab="settings">Settings</button>
+    <button data-tab="log">Send log</button>
+  </div>
+</nav>
+
+<main>
+  <div class="wrap">
+    <div id="loading" class="loading"><div class="spin"></div>Loading...</div>
+    <div id="setup" class="card hidden">
+      <h3>One step left</h3>
+      <p>Open the Google Sheet this script lives in and run <b>Email Marketing &gt; 1. Set up sheets</b>, then reload this page.</p>
+    </div>
+
+    <!-- EMAILS -->
+    <section id="tab-overview" class="hidden">
+      <div class="grid">
+        <div>
+          <div class="head-row">
+            <div>
+              <h2>Your trial emails</h2>
+              <p class="lead">Every member gets their own email from the studio account. Edit any draft, preview it, send a test, then send it now or schedule it.</p>
+            </div>
+            <button class="btn primary" id="b-new">+ New email</button>
+          </div>
+          <div id="emails"></div>
+        </div>
+        <aside>
+          <div class="card">
+            <h3>Controls</h3>
+            <div class="kv"><span>Scheduled sending</span><b id="c-status"></b></div>
+            <div class="kv"><span>Sending from</span><b id="c-from"></b></div>
+            <div class="kv"><span>Emails left today</span><b id="c-quota"></b></div>
+            <div class="kv"><span>Last updated</span><b id="c-updated"></b></div>
+            <div id="c-problems"></div>
+            <div class="stack">
+              <button class="btn primary" id="b-start">Turn on scheduled sending</button>
+              <button class="btn ghost hidden" id="b-stop">Turn off scheduled sending</button>
+              <button class="btn ghost" id="b-refresh">Refresh</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>How sending works</h3>
+            <p class="muted" style="margin:0 0 10px;font-size:14px"><b>Send now</b> sends straight away to everyone in that email's audience who hasn't had it.</p>
+            <p class="muted" style="margin:0 0 10px;font-size:14px"><b>Scheduled</b> emails go out at their time while scheduled sending is on (checked every 10 minutes).</p>
+            <p class="muted" style="margin:0;font-size:14px">Nobody gets the same email twice. Members unsubscribe by emailing the studio and are skipped from then on.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- EDITOR -->
+    <section id="tab-editor" class="hidden">
+      <div id="ed-empty" class="card">
+        <h3>Pick an email to edit</h3>
+        <p class="muted" style="margin:0 0 16px">Choose one from the Emails tab, or start a fresh one.</p>
+        <button class="btn primary" id="b-new2">+ New email</button>
+      </div>
+      <div id="ed" class="hidden">
+        <div class="ed-top">
+          <button class="btn ghost small" id="ed-back">&larr; All emails</button>
+          <h2 id="ed-title">Email</h2>
+          <span id="ed-dirty" class="pill saved">Saved</span>
+          <button class="btn ghost small hidden" id="e-discard">Discard changes</button>
+        </div>
+        <div class="ed-grid">
+          <div class="card">
+            <div class="section-title">Content</div>
+            <div class="field"><label class="label" for="f-name">Email name (only you see this)</label><input type="text" id="f-name"></div>
+            <div class="field"><label class="label" for="f-subject">Subject line</label><input type="text" id="f-subject">
+              <div class="hint">Add <code>{client_name}</code> for their first name. If we don't have a name it's left out neatly.</div></div>
+            <div class="field"><label class="label" for="f-preview">Preview text</label><input type="text" id="f-preview">
+              <div class="hint">The grey line shown after the subject in most inboxes.</div></div>
+            <div class="field">
+              <label class="label" for="f-body">Message</label>
+              <div class="toolbar-fmt">
+                <button type="button" data-fmt="bold"><b>B</b> Bold</button>
+                <button type="button" data-fmt="h">Heading</button>
+                <button type="button" data-fmt="ul">&bull; Bullets</button>
+                <button type="button" data-fmt="ol">1. Numbers</button>
+                <button type="button" data-fmt="link">Link</button>
+                <button type="button" data-fmt="name">{client_name}</button>
+              </div>
+              <textarea id="f-body" spellcheck="true"></textarea>
+              <div class="hint">Blank line = new paragraph. <code>## Heading</code>, <code>- bullet</code>, <code>1. number</code>, <code>**bold**</code>, <code>[words](https://link)</code>.</div>
+            </div>
+            <div class="two">
+              <div class="field"><label class="label" for="f-btn">Button text</label><input type="text" id="f-btn" placeholder="Leave blank for no button"></div>
+              <div class="field"><label class="label" for="f-link">Button link</label><input type="url" id="f-link" placeholder="Blank = default link (Settings)"></div>
+            </div>
+
+            <div class="section-title">Files</div>
+            <div class="field">
+              <span class="label">Image (shown under the header)</span>
+              <div class="file-pick">
+                <select id="f-image"></select>
+                <button type="button" class="btn ghost small" id="f-image-up">Upload image</button>
+                <input type="file" id="f-image-file" accept="image/png,image/jpeg,image/gif" hidden>
+              </div>
+              <div class="hint">PNG, JPG or GIF. Around 1120px wide looks sharp. Sent inside the email, so it shows without "load images".</div>
+            </div>
+            <div class="field">
+              <span class="label">Attachments</span>
+              <div id="f-atts" class="atts"></div>
+              <button type="button" class="btn ghost small" id="f-att-up" style="margin-top:8px">Upload attachment</button>
+              <input type="file" id="f-att-file" accept=".pdf,.png,.jpg,.jpeg,.gif,.doc,.docx,.xlsx,.pptx,.csv,.txt,.ics" hidden>
+            </div>
+
+            <div class="section-title">Who and when</div>
+            <div class="field"><label class="label" for="f-aud">Send to</label><select id="f-aud"></select>
+              <div class="hint" id="f-aud-count"></div></div>
+            <label class="check"><input type="checkbox" id="f-sched"> Send automatically at a set time</label>
+            <div class="field" id="f-when-wrap"><label class="label" for="f-when">Send time (Queensland time)</label><input type="datetime-local" id="f-when">
+              <div class="hint">Scheduled sending must be turned on (Emails tab) for this to go out.</div></div>
+
+            <div class="ed-actions">
+              <button class="btn primary" id="e-save">Save</button>
+              <button class="btn ghost" id="e-test">Send me a test</button>
+              <button class="btn dark" id="e-send">Send now</button>
+              <span class="spacer"></span>
+              <button class="btn ghost small" id="e-dup">Duplicate</button>
+              <button class="btn danger small" id="e-del">Delete</button>
+            </div>
+          </div>
+          <div class="card pv">
+            <div class="pv-head"><div class="label">Live preview (as Tash)</div><b id="pv-subj"></b></div>
+            <iframe id="pv-frame" title="Email preview"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MEMBERS -->
+    <section id="tab-members" class="hidden">
+      <h2>Members</h2>
+      <div class="card">
+        <h3>Upload a list</h3>
+        <p class="muted" style="margin:0 0 16px;font-size:14px">Export from Mindbody (the .xls file is fine) or use any .csv or .xlsx with First name and Email columns. New people are added, nobody is removed, and anyone who unsubscribed stays unsubscribed.</p>
+        <div class="two">
+          <div class="field"><label class="label" for="u-group">Tag this upload with a group (optional)</label><input type="text" id="u-group" placeholder="e.g. Leads, Lapsed clients, Trial enquiries">
+            <div class="hint">Groups let you send an email to just this list.</div></div>
+        </div>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".xls,.xlsx,.csv,.htm,.html" hidden>
+          <b>Choose a file or drop it here</b>
+          <span>Mindbody .xls, .xlsx or .csv</span>
+        </label>
+        <div id="import-preview" class="hidden">
+          <div class="summary">
+            <div><div class="label">In file</div><div class="n" id="i-total">0</div></div>
+            <div><div class="label">New</div><div class="n new" id="i-new">0</div></div>
+            <div><div class="label">Already listed</div><div class="n" id="i-existing">0</div></div>
+            <div><div class="label">Skipped</div><div class="n" id="i-invalid">0</div></div>
+          </div>
+          <div id="i-names" class="check"><input type="checkbox" id="i-update"><label for="i-update">Also update first names for people already on the list (<span id="i-changed">0</span> different)</label></div>
+          <div class="tablewrap" style="max-height:320px;overflow:auto;margin-bottom:16px"><table>
+            <thead><tr><th>First name (used in "Hi ...")</th><th>Email</th><th></th></tr></thead>
+            <tbody id="i-rows"></tbody>
+          </table></div>
+          <div class="row-actions">
+            <button class="btn primary" id="i-go">Add members</button>
+            <button class="btn ghost" id="i-cancel">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <input type="search" id="q" placeholder="Search name, email or group">
+          <select id="q-group" style="width:auto;min-width:180px"></select>
+          <span class="muted" id="m-count"></span>
+        </div>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Name</th><th>Email</th><th>Groups</th><th>Emails sent</th><th>Trial started</th><th>Status</th></tr></thead>
+          <tbody id="m-rows"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- FILES -->
+    <section id="tab-files" class="hidden">
+      <h2>Files</h2>
+      <div class="card">
+        <h3>Upload images and attachments</h3>
+        <p class="muted" style="margin:0 0 16px;font-size:14px">Images (PNG, JPG, GIF) can sit under the email header. PDFs and documents (timetable, trial info sheet) can be attached. Stored in a Google Drive folder called "SP Maroochydore Email Files". Up to 8 MB each.</p>
+        <label class="drop" id="fdrop">
+          <input type="file" id="ffile" accept=".pdf,.png,.jpg,.jpeg,.gif,.doc,.docx,.xlsx,.pptx,.csv,.txt,.ics" hidden multiple>
+          <b>Choose files or drop them here</b>
+          <span>Images, PDFs and documents</span>
+        </label>
+      </div>
+      <div class="card">
+        <div class="tablewrap"><table>
+          <thead><tr><th>Name</th><th>Kind</th><th>Size</th><th>Uploaded</th><th>Used in</th><th></th></tr></thead>
+          <tbody id="f-rows"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="tab-settings" class="hidden">
+      <h2>Settings</h2>
+      <div class="grid">
+        <div class="card">
+          <div class="section-title">Sender</div>
+          <div class="two">
+            <div class="field"><label class="label" for="s-fromName">From name</label><input type="text" id="s-fromName"></div>
+            <div class="field"><label class="label" for="s-replyTo">Reply-to email</label><input type="email" id="s-replyTo"></div>
+          </div>
+          <div class="two">
+            <div class="field"><label class="label" for="s-testEmail">Test emails go to</label><input type="email" id="s-testEmail"></div>
+            <div class="field"><label class="label" for="s-signOff">Sign-off</label><input type="text" id="s-signOff"></div>
+          </div>
+          <div class="field"><label class="label" for="s-defaultLink">Default button link</label><input type="url" id="s-defaultLink">
+            <div class="hint">Where buttons go unless an email has its own link. Point this at the trial purchase or booking page.</div></div>
+
+          <div class="section-title">Email header</div>
+          <div class="field"><label class="label" for="s-eyebrow">Small line on top</label><input type="text" id="s-eyebrow"></div>
+          <div class="two">
+            <div class="field"><label class="label" for="s-headerTitle">Big title</label><input type="text" id="s-headerTitle"></div>
+            <div class="field"><label class="label" for="s-headerAccent">Title accent (gold)</label><input type="text" id="s-headerAccent"></div>
+          </div>
+          <div class="field"><label class="label" for="s-tagline">Tagline</label><input type="text" id="s-tagline"></div>
+
+          <div class="section-title">Footer</div>
+          <div class="field"><label class="label" for="s-studioLine">Studio details</label><input type="text" id="s-studioLine"></div>
+          <div class="field"><label class="label" for="s-footerNote">Why they're getting this</label><input type="text" id="s-footerNote"></div>
+          <div class="ed-actions"><button class="btn primary" id="s-save">Save settings</button></div>
+        </div>
+        <aside class="card">
+          <h3>Good to know</h3>
+          <p class="muted" style="font-size:14px">Header and footer changes apply to every email, including scheduled ones.</p>
+          <p class="muted" style="font-size:14px;margin-bottom:0">Emails send from the Google account that deployed the app (shown on the Emails tab). Google allows about 1,500 recipients a day on a Workspace account.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- LOG -->
+    <section id="tab-log" class="hidden">
+      <h2>Send log</h2>
+      <div class="card">
+        <div class="tablewrap"><table>
+          <thead><tr><th>When</th><th>Email</th><th>Recipient</th><th>Status</th><th>Detail</th></tr></thead>
+          <tbody id="l-rows"></tbody>
+        </table></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div id="modal" class="modal hidden">
+  <div class="box">
+    <div class="top"><div><div class="label">Preview</div><b id="p-subj"></b></div><button class="btn ghost small" id="p-close">Close</button></div>
+    <iframe id="p-frame" title="Email preview"></iframe>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+  var DATA = null;
+  var EDIT_ID = null;       // id of the email open in the editor (0 = new, unsaved)
+  var DIRTY = false;
+  var SENDING = false;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.add('hidden'); }, 4500); }
+  function errMsg(err) { return (err && err.message) || String(err); }
+
+  // google.script.run helper: call(fn, [args], onSuccess, buttonToDisable)
+  function call(fn, args, done, btn) {
+    if (btn) btn.disabled = true;
+    var r = google.script.run
+      .withSuccessHandler(function (res) { if (btn) btn.disabled = false; if (done) done(res); })
+      .withFailureHandler(function (err) { if (btn) btn.disabled = false; toast(errMsg(err)); });
+    r[fn].apply(r, args || []);
+  }
+
+  // Two taps to confirm risky actions (no browser pop-ups in Apps Script)
+  function twoTap(btn, armedText, action) {
+    if (btn._armed) { clearTimeout(btn._armed); btn._armed = null; btn.textContent = btn._label; action(); return; }
+    btn._label = btn.textContent; btn.textContent = armedText;
+    btn._armed = setTimeout(function () { btn._armed = null; btn.textContent = btn._label; }, 6000);
+  }
+
+  /* ---------------- Tabs ---------------- */
+  function showTab(name) {
+    document.querySelectorAll('nav button').forEach(function (x) { x.classList.toggle('on', x.dataset.tab === name); });
+    document.querySelectorAll('main section').forEach(function (s) { s.classList.toggle('hidden', s.id !== 'tab-' + name); });
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('nav button').forEach(function (b) {
+    b.addEventListener('click', function () { if (DATA && !DATA.needsSetup) showTab(b.dataset.tab); });
+  });
+
+  /* ---------------- Load + render ---------------- */
+  function load(cb) { call('getDashboardData', [], function (d) { render(d); if (cb) cb(d); }); }
+
+  function render(d) {
+    DATA = d;
+    $('loading').classList.add('hidden');
+    if (d.needsSetup) { $('setup').classList.remove('hidden'); return; }
+    $('setup').classList.add('hidden');
+    if (!document.querySelector('main section:not(.hidden)')) $('tab-overview').classList.remove('hidden');
+
+    $('s-auto').innerHTML = '<span class="dot" style="background:' + (d.running ? '#a8bf86' : '#CFAC75') + '"></span>' + (d.running ? 'On' : 'Off');
+    $('s-members').textContent = d.active + ' active';
+    $('s-next').textContent = d.next || 'Nothing scheduled';
+    $('s-unsub').textContent = d.unsubscribed;
+
+    $('c-status').innerHTML = '<span class="pill ' + (d.running ? 'on' : 'off') + '">' + (d.running ? 'On' : 'Off') + '</span>';
+    $('c-from').textContent = d.account;
+    $('c-quota').textContent = d.quota;
+    $('c-updated').textContent = d.updated;
+    $('c-problems').innerHTML = d.problems.length ? '<div class="warnbox"><b>Before sending:</b><ul>' +
+      d.problems.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>' : '';
+    $('b-start').classList.toggle('hidden', d.running);
+    $('b-stop').classList.toggle('hidden', !d.running);
+
+    renderEmails();
+    renderMembers();
+    renderFiles();
+    renderSettings();
+    renderLog();
+    if (EDIT_ID !== null) refreshEditorOptions();
+  }
+
+  function renderEmails() {
+    if (!DATA.emails.length) { $('emails').innerHTML = '<div class="card muted">No emails yet. Tap "+ New email" to write one.</div>'; return; }
+    $('emails').innerHTML = DATA.emails.map(function (e) {
+      var pct = e.total ? Math.round(e.sent / e.total * 100) : 0;
+      var cls = e.state.toLowerCase().replace(/\s+/g, '-');
+      var allSent = e.total && e.sent >= e.total;
+      return '<div class="card email">' +
+        '<div class="num">' + e.id + '</div>' +
+        '<div><div class="name">' + esc(e.name) + '</div>' +
+        '<div class="subj">' + esc(e.subject.replace(/\{(client_name|first_name)\}/gi, 'Name') || '(no subject yet)') + '</div>' +
+        '<div class="meta">' + esc(e.audienceLabel) + ' &middot; ' + (e.status === 'Scheduled' && e.when ? esc(e.when) : 'Not scheduled') + ' &middot; ' + e.sent + ' of ' + e.total + ' sent</div>' +
+        '<div class="bar"><i style="width:' + pct + '%"></i></div></div>' +
+        '<div class="right"><span class="pill ' + cls + '">' + esc(e.state) + '</span>' +
+        '<div class="row-actions">' +
+        '<button class="btn ghost small" data-edit="' + e.id + '">Edit</button>' +
+        '<button class="btn ghost small" data-preview="' + e.id + '">Preview</button>' +
+        (allSent ? '' : '<button class="btn primary small" data-send="' + e.id + '" data-left="' + (e.total - e.sent) + '">Send now</button>') +
+        '</div>' + (allSent ? '<span class="muted" style="font-size:13px;font-weight:600">All sent</span>' : '') +
+        '</div></div>';
+    }).join('');
+  }
+
+  $('emails').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.edit) { openEditor(Number(b.dataset.edit)); return; }
+    if (b.dataset.preview) {
+      call('apiPreview', [Number(b.dataset.preview)], function (p) {
+        $('p-subj').textContent = p.subject; $('p-frame').srcdoc = p.html; $('modal').classList.remove('hidden');
+      }, b);
+      return;
+    }
+    if (b.dataset.send) {
+      var id = Number(b.dataset.send), left = Number(b.dataset.left);
+      if (SENDING) { toast('Already sending. Please wait.'); return; }
+      if (!left) { toast('Nobody to send to yet. Check the audience and members.'); return; }
+      twoTap(b, 'Tap again to send to ' + left, function () { sendNow(id, b); });
+    }
+  });
+
+  function sendNow(id, btn) {
+    SENDING = true;
+    var total = 0;
+    btn.disabled = true; btn.textContent = 'Sending...';
+    (function step() {
+      google.script.run
+        .withSuccessHandler(function (r) {
+          total += r.sent;
+          btn.textContent = 'Sending... ' + r.done + ' of ' + r.total;
+          if (r.remaining > 0 && r.sent > 0 && !r.quotaOut) { step(); return; }
+          SENDING = false; btn.disabled = false; btn.textContent = 'Send now';
+          toast('Sent to ' + total + ' member' + (total === 1 ? '' : 's') +
+            (r.failed ? '. ' + r.failed + ' failed, see Send log' : '') + (r.quotaOut ? '. Daily limit reached, the rest can go tomorrow' : ''));
+          load();
+        })
+        .withFailureHandler(function (err) { SENDING = false; btn.disabled = false; btn.textContent = 'Send now'; toast(errMsg(err)); load(); })
+        .apiSendNow(id);
+    })();
+  }
+
+  $('p-close').addEventListener('click', function () { $('modal').classList.add('hidden'); });
+  $('modal').addEventListener('click', function (ev) { if (ev.target === $('modal')) $('modal').classList.add('hidden'); });
+  $('b-refresh').addEventListener('click', function () { var b = this; call('getDashboardData', [], function (d) { render(d); toast('Up to date'); }, b); });
+  $('b-start').addEventListener('click', function () {
+    var b = this;
+    twoTap(b, 'Tap again to turn on', function () { call('apiStart', [], function (d) { render(d); toast('Scheduled sending is on'); }, b); });
+  });
+  $('b-stop').addEventListener('click', function () { call('apiStop', [], function (d) { render(d); toast('Scheduled sending is off'); }, this); });
+  $('b-new').addEventListener('click', function () { openEditor(0); });
+  $('b-new2').addEventListener('click', function () { openEditor(0); });
+
+  /* ---------------- Editor ---------------- */
+  var BLANK = {
+    id: 0, name: 'New email', status: 'Draft', sendAtLocal: '', audience: 'not_started',
+    subject: '', preview: '',
+    body: 'Hi {client_name},\n\n\n\nPeople Before Pilates, always.',
+    buttonLabel: 'Claim my two weeks', buttonLink: '', image: '', attachments: []
+  };
+
+  function openEditor(id, force) {
+    if (DIRTY && EDIT_ID !== null && EDIT_ID !== id && !force) {
+      showTab('editor');
+      toast('Save or discard the email you\'re editing first.');
+      return;
+    }
+    if (DIRTY && EDIT_ID === id && !force) { showTab('editor'); return; }
+    var e = id ? DATA.emails.filter(function (x) { return x.id === id; })[0] : BLANK;
+    if (!e) { toast('Email not found'); return; }
+    EDIT_ID = id;
+    $('ed-empty').classList.add('hidden');
+    $('ed').classList.remove('hidden');
+    $('ed-title').textContent = id ? 'Email ' + id + ': ' + e.name : 'New email';
+    $('f-name').value = e.name;
+    $('f-subject').value = e.subject;
+    $('f-preview').value = e.preview;
+    $('f-body').value = e.body;
+    $('f-btn').value = e.buttonLabel;
+    $('f-link').value = e.buttonLink;
+    $('f-sched').checked = e.status === 'Scheduled';
+    $('f-when').value = e.sendAtLocal || '';
+    refreshEditorOptions(e);
+    setDirty(id === 0);
+    $('e-send').disabled = false;
+    $('e-dup').classList.toggle('hidden', !id);
+    $('e-del').classList.toggle('hidden', !id);
+    showTab('editor');
+    updatePreview();
+  }
+
+  // Rebuild selects (images, attachments, audiences) without losing what's chosen
+  function refreshEditorOptions(e) {
+    var curImage = e ? e.image : $('f-image').value;
+    var curAtts = e ? e.attachments : checkedAtts();
+    var curAud = e ? e.audience : $('f-aud').value;
+    var images = DATA.files.filter(function (f) { return f.kind === 'Image'; });
+    var docs = DATA.files;
+    $('f-image').innerHTML = '<option value="">No image</option>' + images.map(function (f) {
+      return '<option value="' + esc(f.id) + '"' + (f.id === curImage ? ' selected' : '') + '>' + esc(f.name) + '</option>';
+    }).join('');
+    $('f-atts').innerHTML = docs.length ? docs.map(function (f) {
+      return '<label class="check" style="margin:2px 0"><input type="checkbox" value="' + esc(f.id) + '"' + (curAtts.indexOf(f.id) >= 0 ? ' checked' : '') + '> ' + esc(f.name) + ' <span class="muted">(' + f.kb + ' KB)</span></label>';
+    }).join('') : '<div class="muted" style="font-size:14px">No files yet.</div>';
+    var opts = [['all', 'All members'], ['not_started', 'Everyone who hasn\'t started a trial']];
+    DATA.groups.forEach(function (g) {
+      opts.push(['group:' + g, 'Group: ' + g]);
+      opts.push(['group_ns:' + g, 'Group: ' + g + ' (not started trial)']);
+    });
+    if (curAud && !opts.some(function (o) { return o[0] === curAud; })) opts.push([curAud, curAud.replace(/^group(_ns)?:/, 'Group: ')]);
+    $('f-aud').innerHTML = opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === curAud ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+    updateAudienceCount();
+    $('f-when-wrap').classList.toggle('hidden', !$('f-sched').checked);
+  }
+
+  function checkedAtts() {
+    return Array.prototype.map.call(document.querySelectorAll('#f-atts input:checked'), function (i) { return i.value; });
+  }
+
+  function updateAudienceCount() {
+    var a = $('f-aud').value, m, n;
+    var list = DATA.members.filter(function (x) { return !x.unsubscribed; });
+    if (a === 'not_started') list = list.filter(function (x) { return !x.trialStarted; });
+    else if ((m = a.match(/^group(_ns)?:(.+)$/))) {
+      var g = m[2].toLowerCase();
+      list = list.filter(function (x) {
+        var gs = String(x.group || '').split(/[,;]/).map(function (s) { return s.trim().toLowerCase(); });
+        return gs.indexOf(g) >= 0 && (!m[1] || !x.trialStarted);
+      });
+    }
+    n = list.length;
+    $('f-aud-count').textContent = n + ' ' + (n === 1 ? 'person' : 'people') + ' right now (unsubscribed people are always left out).';
+  }
+
+  function readForm() {
+    return {
+      id: EDIT_ID || 0,
+      name: $('f-name').value,
+      subject: $('f-subject').value,
+      preview: $('f-preview').value,
+      body: $('f-body').value,
+      buttonLabel: $('f-btn').value,
+      buttonLink: $('f-link').value.trim(),
+      image: $('f-image').value,
+      attachments: checkedAtts(),
+      audience: $('f-aud').value,
+      status: $('f-sched').checked ? 'Scheduled' : 'Draft',
+      sendAtLocal: $('f-sched').checked ? $('f-when').value : ''
+    };
+  }
+
+  function setDirty(on) {
+    DIRTY = on;
+    $('ed-dirty').className = 'pill ' + (on ? 'unsaved' : 'saved');
+    $('ed-dirty').textContent = on ? 'Unsaved changes' : 'Saved';
+    $('e-discard').classList.toggle('hidden', !on);
+  }
+
+  var pvTimer = null;
+  function updatePreview() {
+    clearTimeout(pvTimer);
+    pvTimer = setTimeout(function () {
+      google.script.run
+        .withSuccessHandler(function (p) { $('pv-subj').textContent = p.subject || '(no subject yet)'; $('pv-frame').srcdoc = p.html; })
+        .withFailureHandler(function (err) { $('pv-subj').textContent = 'Preview unavailable: ' + errMsg(err); })
+        .apiPreviewDraft(readForm());
+    }, 700);
+  }
+
+  ['f-name', 'f-subject', 'f-preview', 'f-body', 'f-btn', 'f-link', 'f-when'].forEach(function (id) {
+    $(id).addEventListener('input', function () { setDirty(true); if (id !== 'f-name' && id !== 'f-when') updatePreview(); });
+  });
+  ['f-image', 'f-aud', 'f-sched'].forEach(function (id) {
+    $(id).addEventListener('change', function () {
+      setDirty(true);
+      if (id === 'f-aud') updateAudienceCount();
+      if (id === 'f-sched') $('f-when-wrap').classList.toggle('hidden', !this.checked);
+      if (id === 'f-image') updatePreview();
+    });
+  });
+  $('f-atts').addEventListener('change', function () { setDirty(true); updatePreview(); });
+
+  // Formatting toolbar
+  document.querySelectorAll('[data-fmt]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var ta = $('f-body'), s = ta.selectionStart, e = ta.selectionEnd, v = ta.value, sel = v.slice(s, e), out;
+      var lineStart = v.lastIndexOf('\n', s - 1) + 1;
+      switch (b.dataset.fmt) {
+        case 'bold': out = '**' + (sel || 'bold words') + '**'; break;
+        case 'name': out = '{client_name}'; break;
+        case 'link':
+          // Inserts [text](https://) and selects the address so you can paste over it
+          out = '[' + (sel || 'link text') + '](https://)';
+          ta.value = v.slice(0, s) + out + v.slice(e);
+          ta.focus();
+          ta.selectionStart = s + out.length - 9; ta.selectionEnd = s + out.length - 1;
+          setDirty(true); updatePreview();
+          return;
+        case 'h': case 'ul': case 'ol':
+          var prefix = b.dataset.fmt === 'h' ? '## ' : b.dataset.fmt === 'ul' ? '- ' : '1. ';
+          var block = v.slice(lineStart, e) || (b.dataset.fmt === 'h' ? 'Heading' : 'List item');
+          var n = 0;
+          out = block.split('\n').map(function (l) {
+            l = l.replace(/^(#{1,3}\s+|[-*•]\s+|\d+[.)]\s+)/, '');
+            n++;
+            return (b.dataset.fmt === 'ol' ? n + '. ' : prefix) + l;
+          }).join('\n');
+          s = lineStart; break;
+      }
+      ta.value = v.slice(0, s) + out + v.slice(e);
+      ta.focus();
+      ta.selectionStart = s; ta.selectionEnd = s + out.length;
+      setDirty(true); updatePreview();
+    });
+  });
+
+  function saveEmail(btn, after) {
+    var draft = readForm();
+    call('apiSaveEmail', [draft], function (d) {
+      render(d);
+      EDIT_ID = d.savedId;
+      var e = d.emails.filter(function (x) { return x.id === d.savedId; })[0];
+      if (e) $('ed-title').textContent = 'Email ' + e.id + ': ' + e.name;
+      $('e-dup').classList.remove('hidden'); $('e-del').classList.remove('hidden');
+      setDirty(false);
+      if (after) after(e); else toast('Saved');
+    }, btn);
+  }
+
+  $('e-save').addEventListener('click', function () { saveEmail(this); });
+  $('e-test').addEventListener('click', function () {
+    call('apiSendTestDraft', [readForm()], function (r) { toast('Test sent to ' + r.to); }, this);
+  });
+  $('e-send').addEventListener('click', function () {
+    var b = this;
+    if (SENDING) { toast('Already sending. Please wait.'); return; }
+    var e = EDIT_ID ? DATA.emails.filter(function (x) { return x.id === EDIT_ID; })[0] : null;
+    var left = e && !DIRTY ? e.total - e.sent : null;
+    if (left === 0) { toast('Everyone in this audience already has it.'); return; }
+    twoTap(b, left !== null ? 'Tap again to send to ' + left : 'Tap again to save and send', function () {
+      if (!DIRTY && EDIT_ID) { sendNow(EDIT_ID, b); return; }
+      saveEmail(b, function (saved) {
+        if (!saved) return;
+        if (!(saved.total - saved.sent)) { toast('Saved. Nobody left to send to in this audience.'); return; }
+        sendNow(saved.id, b);
+      });
+    });
+  });
+  $('e-dup').addEventListener('click', function () {
+    if (!EDIT_ID) return;
+    call('apiDuplicateEmail', [EDIT_ID], function (d) { render(d); DIRTY = false; openEditor(d.savedId); toast('Copy made. You are now editing the copy.'); }, this);
+  });
+  $('e-del').addEventListener('click', function () {
+    var b = this;
+    if (!EDIT_ID) return;
+    twoTap(b, 'Tap again to delete', function () {
+      call('apiDeleteEmail', [EDIT_ID], function (d) {
+        DIRTY = false; EDIT_ID = null; render(d);
+        $('ed').classList.add('hidden'); $('ed-empty').classList.remove('hidden');
+        showTab('overview'); toast('Email deleted');
+      }, b);
+    });
+  });
+  // Going back keeps your unsaved edits here; Discard throws them away
+  $('ed-back').addEventListener('click', function () { showTab('overview'); });
+  $('e-discard').addEventListener('click', function () {
+    var b = this;
+    twoTap(b, 'Tap again to discard', function () {
+      if (EDIT_ID) { openEditor(EDIT_ID, true); toast('Changes discarded'); }
+      else { DIRTY = false; EDIT_ID = null; $('ed').classList.add('hidden'); $('ed-empty').classList.remove('hidden'); showTab('overview'); }
+    });
+  });
+  window.addEventListener('beforeunload', function (e) { if (DIRTY) { e.preventDefault(); e.returnValue = ''; } });
+
+  // Uploads from the editor
+  $('f-image-up').addEventListener('click', function () { $('f-image-file').click(); });
+  $('f-att-up').addEventListener('click', function () { $('f-att-file').click(); });
+  $('f-image-file').addEventListener('change', function () {
+    var f = this.files[0]; this.value = '';
+    uploadFile(f, $('f-image-up'), function (u) { refreshEditorOptions(); $('f-image').value = u.id; setDirty(true); updatePreview(); });
+  });
+  $('f-att-file').addEventListener('change', function () {
+    var f = this.files[0]; this.value = '';
+    uploadFile(f, $('f-att-up'), function (u) {
+      var atts = checkedAtts(); atts.push(u.id);
+      refreshEditorOptions();
+      document.querySelectorAll('#f-atts input').forEach(function (i) { i.checked = atts.indexOf(i.value) >= 0; });
+      setDirty(true); updatePreview();
+    });
+  });
+
+  /* ---------------- Files ---------------- */
+  var MAX_MB = 8;
+  function uploadFile(f, btn, done) {
+    if (!f) return;
+    if (f.size > MAX_MB * 1024 * 1024) { toast(f.name + ' is over ' + MAX_MB + ' MB.'); return; }
+    var mime = f.type || guessMime(f.name);
+    var reader = new FileReader();
+    if (btn) { btn.disabled = true; btn._t = btn.textContent; btn.textContent = 'Uploading...'; }
+    reader.onload = function () {
+      var b64 = String(reader.result).split(',')[1] || '';
+      google.script.run
+        .withSuccessHandler(function (d) {
+          if (btn) { btn.disabled = false; btn.textContent = btn._t; }
+          render(d); toast('Uploaded ' + d.uploaded.name);
+          if (done) done(d.uploaded);
+        })
+        .withFailureHandler(function (err) { if (btn) { btn.disabled = false; btn.textContent = btn._t; } toast(errMsg(err)); })
+        .apiUploadFile(f.name, mime, b64);
+    };
+    reader.readAsDataURL(f);
+  }
+  function guessMime(n) {
+    var ext = (n.split('.').pop() || '').toLowerCase();
+    return { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', csv: 'text/csv', txt: 'text/plain', ics: 'text/calendar',
+      doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }[ext] || '';
+  }
+
+  function renderFiles() {
+    var byId = {};
+    DATA.emails.forEach(function (e) { byId[e.id] = e.name; });
+    $('f-rows').innerHTML = DATA.files.length ? DATA.files.map(function (f) {
+      return '<tr><td><b>' + esc(f.name) + '</b></td><td>' + esc(f.kind) + '</td><td class="muted">' + f.kb + ' KB</td><td class="muted">' + esc(f.uploaded) + '</td>' +
+        '<td>' + (f.usedBy.length ? f.usedBy.map(function (id) { return '<span class="tag">' + esc(byId[id] || 'Email ' + id) + '</span>'; }).join('') : '<span class="muted">Not used</span>') + '</td>' +
+        '<td><button class="btn danger small" data-delfile="' + esc(f.id) + '">Delete</button></td></tr>';
+    }).join('') : '<tr><td colspan="6" class="muted">No files uploaded yet.</td></tr>';
+  }
+  $('f-rows').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-delfile]');
+    if (!b) return;
+    twoTap(b, 'Tap again', function () { call('apiDeleteFile', [b.dataset.delfile], function (d) { render(d); toast('File deleted'); }, b); });
+  });
+  (function () {
+    var drop = $('fdrop');
+    $('ffile').addEventListener('change', function () { var fs = Array.prototype.slice.call(this.files); this.value = ''; uploadMany(fs); });
+    ['dragover', 'dragenter'].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { drop.addEventListener(t, function () { drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (e) { e.preventDefault(); uploadMany(Array.prototype.slice.call(e.dataTransfer.files)); });
+  })();
+  function uploadMany(files) {
+    if (!files.length) return;
+    var f = files.shift();
+    uploadFile(f, null, function () { uploadMany(files); });
+  }
+
+  /* ---------------- Members ---------------- */
+  function renderMembers() {
+    if (!DATA) return;
+    var gsel = $('q-group'), cur = gsel.value;
+    gsel.innerHTML = '<option value="">All groups</option>' + DATA.groups.map(function (g) {
+      return '<option' + (g === cur ? ' selected' : '') + '>' + esc(g) + '</option>';
+    }).join('');
+    var q = $('q').value.trim().toLowerCase(), g = gsel.value.toLowerCase();
+    var list = DATA.members.filter(function (m) {
+      if (g && String(m.group).toLowerCase().split(/[,;]/).map(function (s) { return s.trim(); }).indexOf(g) < 0) return false;
+      return !q || (m.name + ' ' + m.email + ' ' + m.group).toLowerCase().indexOf(q) >= 0;
+    });
+    $('m-count').textContent = list.length + ' of ' + DATA.members.length;
+    var shown = list.slice(0, 500);
+    $('m-rows').innerHTML = shown.length ? shown.map(function (m) {
+      return '<tr><td><b>' + esc(m.name || '-') + '</b></td><td>' + esc(m.email) + '</td>' +
+        '<td>' + (m.group ? m.group.split(/[,;]/).map(function (x) { return '<span class="tag">' + esc(x.trim()) + '</span>'; }).join('') : '<span class="muted">-</span>') + '</td>' +
+        '<td>' + m.sent + '</td>' +
+        '<td><button class="linkbtn" title="Click to change" data-email="' + esc(m.email) + '" data-field="trialStarted" data-on="' + (m.trialStarted ? '0' : '1') + '">' +
+        (m.trialStarted ? '<u>Yes</u>' : '<u class="muted">No</u>') + '</button></td>' +
+        '<td><button class="linkbtn" title="Click to change" data-email="' + esc(m.email) + '" data-field="unsubscribed" data-on="' + (m.unsubscribed ? '0' : '1') + '">' +
+        (m.unsubscribed ? '<span class="pill off">Unsubscribed</span>' : '<span class="pill on">Active</span>') + '</button></td></tr>';
+    }).join('') + (list.length > 500 ? '<tr><td colspan="6" class="muted">Showing the first 500. Search to find others.</td></tr>' : '')
+      : '<tr><td colspan="6" class="muted">' + (DATA.members.length ? 'No matches.' : 'No members yet. Upload a list above.') + '</td></tr>';
+  }
+  $('q').addEventListener('input', renderMembers);
+  $('q-group').addEventListener('change', renderMembers);
+  $('m-rows').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-field]');
+    if (!b) return;
+    var on = b.dataset.on === '1', field = b.dataset.field;
+    b.disabled = true;
+    google.script.run
+      .withSuccessHandler(function (d) {
+        render(d);
+        toast(field === 'trialStarted' ? (on ? 'Marked as trial started' : 'Marked as not started') : (on ? 'Unsubscribed. No more emails.' : 'Active again'));
+      })
+      .withFailureHandler(function (err) { b.disabled = false; toast(errMsg(err)); })
+      .apiSetMember(b.dataset.email, field, on);
+  });
+
+  // Member list upload (Mindbody .xls/.xlsx/.csv)
+  var PARSED = null;
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  function cleanName(v) {
+    var s = String(v || '').trim().replace(/\s+/g, ' ');
+    if (s && (s === s.toUpperCase() || s === s.toLowerCase())) {
+      s = s.toLowerCase().replace(/(^|[\s-])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
+    }
+    return s;
+  }
+  function tableFromFile(buf, name) {
+    if (window.XLSX) {
+      var wb = XLSX.read(buf, { type: 'array' });
+      return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+    }
+    var text = new TextDecoder('utf-8').decode(buf);
+    if (/<table/i.test(text)) {
+      var doc = new DOMParser().parseFromString(text, 'text/html');
+      return Array.prototype.map.call(doc.querySelectorAll('tr'), function (tr) {
+        return Array.prototype.map.call(tr.querySelectorAll('td,th'), function (td) { return td.textContent.trim(); });
+      });
+    }
+    if (/\.csv$/i.test(name)) {
+      return text.split(/\r?\n/).map(function (line) {
+        var out = [], cur = '', q = false;
+        for (var i = 0; i < line.length; i++) {
+          var c = line[i];
+          if (q) { if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+          else if (c === '"') q = true; else if (c === ',') { out.push(cur); cur = ''; } else cur += c;
+        }
+        out.push(cur); return out;
+      });
+    }
+    throw new Error('Could not read that file. Try a .csv export.');
+  }
+  function parseMembers(table) {
+    var h = -1, cEmail = -1, cFirst = -1, cNick = -1, cName = -1;
+    for (var i = 0; i < Math.min(table.length, 30) && h < 0; i++) {
+      var row = table[i].map(function (x) { return String(x).trim().toLowerCase(); });
+      var e = row.findIndex(function (x) { return /^e-?mail( address)?$/.test(x); });
+      if (e >= 0) {
+        h = i; cEmail = e;
+        cFirst = row.findIndex(function (x) { return /^first ?name$/.test(x); });
+        cNick = row.findIndex(function (x) { return /nick ?name/.test(x); });
+        cName = row.findIndex(function (x) { return /^(name|full name|client name|client)$/.test(x); });
+      }
+    }
+    if (h < 0) throw new Error('No Email column found. The file needs a header row with Email and First name.');
+    var out = [], invalid = 0, seen = {};
+    table.slice(h + 1).forEach(function (r) {
+      var email = String(r[cEmail] || '').trim().toLowerCase();
+      if (!EMAIL_RE.test(email)) { if (r.join('').trim()) invalid++; return; }
+      if (seen[email]) return;
+      seen[email] = true;
+      var name = (cNick >= 0 && String(r[cNick]).trim()) || (cFirst >= 0 && r[cFirst]) || (cName >= 0 ? String(r[cName]).split(/\s+/)[0] : '');
+      out.push([cleanName(name), email]);
+    });
+    return { rows: out, invalid: invalid };
+  }
+  function handleFile(f) {
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var res = parseMembers(tableFromFile(new Uint8Array(reader.result), f.name));
+        var known = {};
+        (DATA ? DATA.members : []).forEach(function (m) { known[m.email] = m.name; });
+        var fresh = res.rows.filter(function (r) { return !(r[1] in known); });
+        var changed = res.rows.filter(function (r) { return (r[1] in known) && r[0] && known[r[1]] !== r[0]; });
+        PARSED = res.rows;
+        $('i-total').textContent = res.rows.length;
+        $('i-new').textContent = fresh.length;
+        $('i-existing').textContent = res.rows.length - fresh.length;
+        $('i-invalid').textContent = res.invalid;
+        $('i-changed').textContent = changed.length;
+        $('i-names').classList.toggle('hidden', !changed.length);
+        $('i-update').checked = false;
+        var show = fresh.concat(changed).slice(0, 400);
+        $('i-rows').innerHTML = show.length ? show.map(function (r) {
+          var isNew = !(r[1] in known);
+          return '<tr><td><b>' + esc(r[0] || '(no name: "Hi there")') + '</b>' + (isNew ? '<span class="tag-new">New</span>' : '') +
+            '</td><td>' + esc(r[1]) + '</td><td class="muted">' + (isNew ? '' : 'Now "' + esc(known[r[1]]) + '"') + '</td></tr>';
+        }).join('') : '<tr><td colspan="3" class="muted">Everyone in this file is already on the list.</td></tr>';
+        updateImportButton();
+        $('import-preview').classList.remove('hidden');
+        $('drop').classList.add('hidden');
+      } catch (err) { toast(err.message); }
+    };
+    reader.readAsArrayBuffer(f);
+  }
+  function updateImportButton() {
+    var n = Number($('i-new').textContent), group = $('u-group').value.trim(), upd = $('i-update').checked;
+    var label = n ? 'Add ' + n + ' new member' + (n === 1 ? '' : 's') : group ? 'Tag everyone as "' + group + '"' : upd ? 'Update names' : 'Nothing new to add';
+    $('i-go').textContent = label;
+    $('i-go').disabled = !n && !group && !upd;
+  }
+  $('file').addEventListener('change', function () { handleFile(this.files[0]); this.value = ''; });
+  ['dragover', 'dragenter'].forEach(function (t) { $('drop').addEventListener(t, function (e) { e.preventDefault(); $('drop').classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (t) { $('drop').addEventListener(t, function () { $('drop').classList.remove('over'); }); });
+  $('drop').addEventListener('drop', function (e) { e.preventDefault(); handleFile(e.dataTransfer.files[0]); });
+  $('i-update').addEventListener('change', updateImportButton);
+  $('u-group').addEventListener('input', function () { if (PARSED) updateImportButton(); });
+  function resetUpload() { PARSED = null; $('import-preview').classList.add('hidden'); $('drop').classList.remove('hidden'); }
+  $('i-cancel').addEventListener('click', resetUpload);
+  $('i-go').addEventListener('click', function () {
+    if (!PARSED) return;
+    var btn = this;
+    btn.disabled = true;
+    google.script.run
+      .withSuccessHandler(function (d) {
+        btn.disabled = false; render(d); resetUpload();
+        var r = d.importResult || {};
+        toast('Added ' + r.added + ' new' + (r.tagged ? ', tagged ' + r.tagged : '') + (r.updated ? ', updated ' + r.updated + ' names' : ''));
+      })
+      .withFailureHandler(function (err) { btn.disabled = false; toast(errMsg(err)); })
+      .apiImportMembers(PARSED, { updateNames: $('i-update').checked, group: $('u-group').value.trim() });
+  });
+
+  /* ---------------- Settings ---------------- */
+  var SETTING_KEYS = ['fromName', 'replyTo', 'testEmail', 'signOff', 'defaultLink', 'eyebrow', 'headerTitle', 'headerAccent', 'tagline', 'studioLine', 'footerNote'];
+  var settingsDirty = false;
+  function renderSettings() {
+    if (settingsDirty) return;
+    SETTING_KEYS.forEach(function (k) { $('s-' + k).value = DATA.settings[k] || ''; });
+  }
+  SETTING_KEYS.forEach(function (k) { $('s-' + k).addEventListener('input', function () { settingsDirty = true; }); });
+  $('s-save').addEventListener('click', function () {
+    var s = {};
+    SETTING_KEYS.forEach(function (k) { s[k] = $('s-' + k).value; });
+    call('apiSaveSettings', [s], function (d) { settingsDirty = false; render(d); toast('Settings saved'); if (EDIT_ID !== null) updatePreview(); }, this);
+  });
+
+  /* ---------------- Log ---------------- */
+  function renderLog() {
+    $('l-rows').innerHTML = DATA.log.length ? DATA.log.map(function (l) {
+      return '<tr><td class="muted">' + esc(l.when) + '</td><td>' + esc(l.id) + '</td><td>' + esc(l.to) + '</td><td>' + esc(l.status) + '</td><td class="muted">' + esc(l.detail) + '</td></tr>';
+    }).join('') : '<tr><td colspan="5" class="muted">Nothing sent yet.</td></tr>';
+  }
+
+  load();
+  setInterval(function () {
+    if (document.visibilityState === 'visible' && !SENDING) google.script.run.withSuccessHandler(render).getDashboardData();
+  }, 60000);
+</script>
+</body>
+</html>
